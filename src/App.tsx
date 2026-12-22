@@ -125,6 +125,17 @@ export default function App() {
     setIndexOpen(false);
   }, []);
 
+  const handleResetSave = () => {
+    try {
+      window.localStorage.removeItem('ha_unlocked_ersatz');
+    } catch {
+      // ignora erro de armazenamento
+    }
+    setErsatzUnlocked(false);
+    setIndexOpen(false);
+    playStampThud();
+  };
+
   const handleToggleSound = () => {
     const nowMuted = toggleHubAmbience();
     setSoundOn(!nowMuted);
@@ -236,6 +247,13 @@ export default function App() {
                 <VolumeX className="w-3.5 h-3.5" />
               )}
               <span className="hidden sm:inline">{soundOn ? 'Som ligado' : 'Som desligado'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetSave}
+              className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#cf5558] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
+            >
+              Resetar save
             </button>
             <button
               type="button"
