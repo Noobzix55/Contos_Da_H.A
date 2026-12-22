@@ -3389,49 +3389,54 @@
   };
 
   // ------------------------------------------------------------- trilha de pavor (atmosfera inspirada em Fear & Hunger, 100% sintetizada)
-  let dread = null, dreadTimer = 0, lastPl = null;
+  let dread = null, dreadTimer = 0, dreadChordT = 0, lastPl = null, chordI = 0;
+  // Acordes lentos e sombrios (ré menor / si bemol / sol menor), sem agudos estridentes
+  const DREAD_CHORDS = [[73.42, 110, 174.61, 261.63], [58.27, 87.31, 146.83, 220], [98, 146.83, 196, 233.08], [65.41, 98, 155.56, 233.08]];
+  function dreadChord() {
+    if (!ctx || !dread) return;
+    const t = ctx.currentTime, ch = DREAD_CHORDS[chordI++ % DREAD_CHORDS.length];
+    const g = ctx.createGain(), f = ctx.createBiquadFilter();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.17, t + 6); g.gain.linearRampToValueAtTime(0.0001, t + 15);
+    f.type = 'lowpass'; f.frequency.value = 480; f.connect(g); g.connect(dread);
+    ch.forEach((fr, i) => {
+      const o = ctx.createOscillator(); o.type = i < 2 ? 'triangle' : 'sine'; o.frequency.value = fr; o.detune.value = rand(-6, 6);
+      o.connect(f); o.start(t); o.stop(t + 15.5);
+    });
+  }
   function dreadEvent() {
     if (!ctx || !dread || ctx.state !== 'running') return;
-    const t = ctx.currentTime, r = Math.random();
-    if (r < 0.3) { const f = Math.random() < 0.5 ? 98 : 110; tone(dread, t, 6, 'sine', f, f * 0.99, 0.5, 0.02); tone(dread, t, 4, 'sine', f * 2.76, f * 2.75, 0.14, 0.02); } // sino fúnebre
-    else if (r < 0.5) burst(dread, t, 4, 'bandpass', rand(500, 1400), 7, 0.2, 1.4); // arrasto de cordas
-    else if (r < 0.7) { const f = rand(0, 1) < 0.5 ? 311.13 : 233.08; tone(dread, t, 7, 'sine', f, f * 1.01, 0.12, 3); tone(dread, t, 7, 'sine', f * 1.06, f * 1.07, 0.1, 3); } // coro dissonante
-    else if (lastPl) {
-      const x = lastPl.x, z = lastPl.z;
-      if (r < 0.82) A.whisper(x, z);
-      else if (r < 0.92) A.distantSlam(x + rand(-30, 30), z + rand(-30, 30));
-      else A.knock(x + rand(-14, 14), z + rand(-14, 14));
-    }
+    const r = Math.random(), t = ctx.currentTime;
+    if (r < 0.6) { // nota solitária de caixa de música, bem suave
+      const n = [587.33, 523.25, 440, 392, 349.23, 293.66], fr = n[(Math.random() * n.length) | 0];
+      tone(dread, t, 3.5, 'triangle', fr, fr * 0.999, 0.09, 0.01); tone(dread, t, 2.2, 'sine', fr * 2, fr * 1.998, 0.02, 0.01);
+    } else if (r < 0.7 && lastPl) A.whisper(lastPl.x, lastPl.z);
   }
-  function dreadNext() { dreadTimer = setTimeout(() => { dreadEvent(); dreadNext(); }, rand(3500, 9000)); }
+  function dreadNext() { dreadTimer = setTimeout(() => { dreadEvent(); dreadNext(); }, rand(5000, 11000)); }
   A.startDread = function () {
     if (!ctx) return;
     if (!dread) {
       dread = ctx.createGain(); dread.gain.value = 0;
-      const wl = ctx.createBiquadFilter(); wl.type = 'lowpass'; wl.frequency.value = 220; wl.Q.value = 1.2;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-      const lg = ctx.createGain(); lg.gain.value = 110; lfo.connect(lg); lg.connect(wl.frequency); lfo.start();
-      [[55, 'sawtooth', 0], [58.27, 'sawtooth', 3], [82.41, 'triangle', -4], [41.2, 'sine', 0]].forEach(([fr, ty, dt]) => {
-        const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.detune.value = dt; o.connect(wl); o.start();
-      });
-      wl.connect(dread);
-      const ch = ctx.createGain(); ch.gain.value = 0.014;
-      const tl = ctx.createOscillator(); tl.frequency.value = 0.18;
-      const tg = ctx.createGain(); tg.gain.value = 0.012; tl.connect(tg); tg.connect(ch.gain); tl.start();
-      [392, 415.3, 622.25].forEach(fr => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr; o.connect(ch); o.start(); });
-      ch.connect(dread);
+      const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = 36.71;
+      const sg = ctx.createGain(); sg.gain.value = 0.45; sub.connect(sg); sg.connect(dread); sub.start();
+      // vento grave
+      const w = noiseSrc(true), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
+      wf.type = 'bandpass'; wf.frequency.value = 300; wf.Q.value = 0.6; wg.gain.value = 0.05;
+      const wl = ctx.createOscillator(), wlg = ctx.createGain(); wl.frequency.value = 0.06; wlg.gain.value = 0.035; wl.connect(wlg); wlg.connect(wg.gain); wl.start();
+      w.connect(wf); wf.connect(wg); wg.connect(dread); w.start();
+      // eco longo de salão vazio
       const d1 = ctx.createDelay(2); d1.delayTime.value = 0.53;
       const fb = ctx.createGain(); fb.gain.value = 0.45; const wet = ctx.createGain(); wet.gain.value = 0.5;
       dread.connect(d1); d1.connect(fb); fb.connect(d1); d1.connect(wet); wet.connect(master);
       dread.connect(master);
     }
     dread.gain.setTargetAtTime(0.5, ctx.currentTime, 2);
+    if (!dreadChordT) { dreadChord(); dreadChordT = setInterval(dreadChord, 13000); }
     if (!dreadTimer) dreadNext();
   };
   A.stopDread = function () {
     if (!dread) return;
     dread.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
-    clearTimeout(dreadTimer); dreadTimer = 0;
+    clearTimeout(dreadTimer); clearInterval(dreadChordT); dreadTimer = 0; dreadChordT = 0;
   };
 
   // choro soluçante da criatura
@@ -3448,21 +3453,37 @@
     }
     cleanup(p, dur + 1.5);
   };
-  // grito de dor
+  // grito de dor: voz masculina (formantes) + rosnado animal (subharmônica e tremolo grave), com raiva e quebra de voz
   A.agony = function (x, z, dur) {
     if (!A.ready) return;
+    dur = dur || 2.6;
     const t = ctx.currentTime, p = at(x, z, 1.6), out = ctx.createGain(), ws = ctx.createWaveShaper();
     const n = 256, cv = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const v = i * 2 / n - 1; cv[i] = Math.tanh(v * 3); }
+    for (let i = 0; i < n; i++) { const v = i * 2 / n - 1; cv[i] = Math.tanh(v * 2.2); }
     ws.curve = cv; ws.connect(out); out.connect(p);
-    out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.8, t + 0.12);
-    out.gain.setValueAtTime(0.8, t + dur - 0.5); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.5); o.frequency.exponentialRampToValueAtTime(420, t + dur);
-    const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 7; vg.gain.value = 26; v.connect(vg); vg.connect(o.frequency);
-    [[900, 4], [2300, 6]].forEach(([fr, q]) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; o.connect(b); b.connect(ws); });
-    o.start(t); v.start(t); o.stop(t + dur + 0.1); v.stop(t + dur + 0.1);
-    burst(ws, t, dur, 'bandpass', 1800, 1.2, 0.35, 0.1);
+    out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.9, t + 0.08);
+    out.gain.setValueAtTime(0.9, t + dur - 0.8); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const am = ctx.createGain(); am.gain.value = 0.7;
+    const lf = ctx.createOscillator(), lg = ctx.createGain(); lf.frequency.value = 64; lg.gain.value = 0.3; lf.connect(lg); lg.connect(am.gain); // rosnado
+    const pitch = (o, k) => {
+      o.frequency.setValueAtTime(115 * k, t); o.frequency.linearRampToValueAtTime(215 * k, t + 0.3);
+      o.frequency.linearRampToValueAtTime(330 * k, t + 0.95); o.frequency.setValueAtTime(255 * k, t + 1.0); // quebra de voz
+      o.frequency.linearRampToValueAtTime(300 * k, t + dur - 0.6); o.frequency.linearRampToValueAtTime(130 * k, t + dur);
+    };
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; pitch(o1, 1);
+    const o2 = ctx.createOscillator(); o2.type = 'square'; pitch(o2, 0.5);
+    const g2 = ctx.createGain(); g2.gain.value = 0.45;
+    const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 5.5; vg.gain.value = 9; v.connect(vg); vg.connect(o1.frequency);
+    o1.connect(am); o2.connect(g2); g2.connect(am);
+    // vogal "ÁÁ" abrindo para "ÓÓ": F1/F2/F3 de voz grave
+    [[730, 450, 1, 9], [1090, 800, 0.6, 10], [2440, 2200, 0.25, 12]].forEach(([a, b, gv, q]) => {
+      const bp = ctx.createBiquadFilter(), bg = ctx.createGain();
+      bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(a, t); bp.frequency.linearRampToValueAtTime(b, t + dur);
+      bg.gain.value = gv; am.connect(bp); bp.connect(bg); bg.connect(ws);
+    });
+    [o1, o2, lf, v].forEach(o => { o.start(t); o.stop(t + dur + 0.1); });
+    burst(ws, t, dur, 'bandpass', 1500, 0.9, 0.3, 0.06); // ar rasgado na garganta
+    burst(ws, t, dur * 0.6, 'lowpass', 600, 0.7, 0.35, 0.05);
     cleanup(p, dur + 0.5);
   };
 
@@ -4324,17 +4345,38 @@
     const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
   }
   function buildItems() {
-    const texs = [T.iron, T.brass, T.silver];
     const glow = [glowTexture(255, 190, 110), glowTexture(255, 220, 110), glowTexture(190, 220, 255)];
+    // omamori (amuleto de tecido preto com fios dourados e cordão vermelho) + ofuda (talismã de papel amarelo)
+    const OMA = [['勝', '#d8a64a'], ['護', '#e8c860'], ['祓', '#cfd8e6']];
+    const redTex = canvasTex(8, 8, (x, w, h) => { x.fillStyle = '#a31820'; x.fillRect(0, 0, w, h); x.fillStyle = '#7a1016'; for (let k = 0; k < w; k += 2) x.fillRect(k, 0, 1, h); });
+    const omaTex = (kj, ac) => canvasTex(64, 96, (x, w, h) => {
+      x.fillStyle = '#0b0b0e'; x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(255,255,255,.05)'; for (let k = 0; k < h; k += 2) x.fillRect(0, k, w, 1);
+      for (const sd of [0, 1]) { // chamas vermelhas e douradas nas laterais
+        for (let k = 0; k < 9; k++) {
+          const px = sd ? w - 3 - k * 1.6 : 3 + k * 1.6, top = 30 + ((k * 37) % 17) + k * 1.5;
+          x.fillStyle = k % 3 === 0 ? ac : '#c8201f'; x.fillRect(px, top, 2, h - 8 - top);
+        }
+      }
+      x.strokeStyle = ac; x.lineWidth = 2; x.strokeRect(2, 2, w - 4, h - 4);
+      x.fillStyle = ac; x.beginPath(); x.arc(w / 2, 17, 9, 0, 7); x.fill(); // emblema redondo listrado
+      x.fillStyle = '#0b0b0e'; for (let k = 11; k < 24; k += 5) x.fillRect(w / 2 - 9, k, 18, 2);
+      x.fillStyle = ac; x.textAlign = 'center'; x.font = '700 24px serif'; x.fillText(kj, w / 2, 52); x.fillText('守', w / 2, 80);
+    });
+    const ofudaTex = canvasTex(32, 64, (x, w, h) => {
+      x.fillStyle = '#e8cf4a'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#c8201f'; x.textAlign = 'center'; x.font = '700 16px serif'; x.fillText('鬼', w / 2, 20); x.fillText('令', w / 2, 40);
+      x.fillRect(4, 46, w - 8, 2); x.fillRect(w / 2 - 1, 46, 2, 14); x.fillRect(5, 54, 6, 2); x.fillRect(w - 11, 54, 6, 2);
+    });
     M.items.forEach((it, i) => {
       const grp = new THREE.Group();
-      const ringGeo = prep(new THREE.TorusGeometry(0.1, 0.035, 5, 7), 0.9);
-      const ring = new THREE.Mesh(ringGeo, mat(texs[i])); ring.position.y = 0.16; grp.add(ring);
-      const shaft = bxMesh(0.04, 0.26, 0.04, texs[i], false); shaft.position.y = -0.04; grp.add(shaft);
-      const t1 = bxMesh(0.09, 0.04, 0.035, texs[i], false); t1.position.set(0.05, -0.14, 0); grp.add(t1);
-      const t2 = bxMesh(0.07, 0.04, 0.035, texs[i], false); t2.position.set(0.04, -0.07, 0); grp.add(t2);
-      [ring, shaft, t1, t2].forEach(m => { m.material = (Array.isArray(m.material) ? m.material : [m.material]).map(x => x)[0]; });
+      const body = bxMesh(0.17, 0.26, 0.05, omaTex(OMA[i][0], OMA[i][1]), false); grp.add(body);
+      const paper = bxMesh(0.09, 0.19, 0.006, ofudaTex, false); paper.position.set(0.02, -0.01, -0.034); grp.add(paper);
+      const loop = new THREE.Mesh(prep(new THREE.TorusGeometry(0.065, 0.014, 5, 10), 0.9), mat(redTex)); loop.position.y = 0.2; grp.add(loop);
+      const knot = bxMesh(0.06, 0.045, 0.045, redTex, false); knot.position.y = 0.145; grp.add(knot);
+      const tail = bxMesh(0.018, 0.17, 0.018, redTex, false); tail.position.set(0.1, -0.06, 0.02); tail.rotation.z = -0.12; grp.add(tail);
       grp.children.forEach(m => { if (m.geometry.attributes.aLight) m.geometry.attributes.aLight.array.fill(1.0); });
+      grp.scale.setScalar(1.7);
       grp.position.set(it.x, 0.7, it.z);
       grp.rotation.z = 0.35;
       scene.add(grp);
@@ -5152,7 +5194,7 @@
     onceCS('reveal', t >= 23.6, () => { SFX.chaseStart(csK.x, csK.z); flick.z[4] = 0.7; });
     onceCS('blackout', t >= 24.75, () => { FX.blackT = 0.75; SFX.blackout(); });
     onceCS('cry', t >= 25.45, () => SFX.cry(36.0, 47.0, 3.4));
-    onceCS('scream', t >= 29.7, () => { SFX.agony(36.0, 47.0, 2.2); SFX.jumpscare(); });
+    onceCS('scream', t >= 29.7, () => { SFX.agony(36.0, 47.0, 2.6); });
     onceCS('flashon', t >= 33.65, () => SFX.click());
 
     // posição e tremor sutil da câmera (câmera na mão)
@@ -5228,7 +5270,7 @@
       killerLight(csK);
       killerExtra.value.addScalar(t >= 23.4 && t < 24.75 ? 0.24 : 0.14);
     } else if (si === 5) {
-      const lt = t - sh.t0, turn = clamp((lt - 4.0) / 0.7, 0, 1), scr = lt >= 4.7 && lt < 6.1;
+      const lt = t - sh.t0, turn = clamp((lt - 4.0) / 0.7, 0, 1), scr = lt >= 4.7 && lt < 7.1;
       csK.x = 36.0; csK.z = 47.0; csK.v = 0;
       csK.yaw = Math.PI / 2 - Math.PI * turn * turn * (3 - 2 * turn);
       csK.state = scr ? 'kill' : 'investigate'; csK.sub = 'wait';
@@ -5405,7 +5447,20 @@
   // coração pulsante: quanto mais perto o monstro, mais rápido bate e mais ondas vermelhas solta
   const heartEl = $('heart'), heartImg = $('heartImg');
   let heartPh = 0;
+  let ambNoiseT = 25;
+  function ambientNoise(dt) { // ruídos do local (latas, ferro, madeira) que o monstro também escuta e vai investigar
+    if (phase !== 'play' || !sim) return;
+    ambNoiseT -= dt;
+    if (ambNoiseT > 0) return;
+    ambNoiseT = 22 + Math.random() * 25;
+    const P = sim.player, a = Math.random() * 6.283, r = 14 + Math.random() * 12;
+    const f = M.nearestFree(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r);
+    const nl = sim.noiseLevel; sim.noise(f.x, f.z, 10); sim.noiseLevel = nl; // não mexe no medidor do jogador
+    const q = Math.random();
+    if (q < 0.4) SFX.distantSlam(f.x, f.z); else if (q < 0.75) SFX.knock(f.x, f.z); else SFX.bash(f.x, f.z);
+  }
   function updateHeart(dt) {
+    ambientNoise(dt);
     const d = sim && sim.dist;
     if (phase !== 'play') return; // o HUD (e o coração) só aparece jogando
     const k = d != null ? Math.max(0, Math.min(1, 1 - d / 18)) : 0;
