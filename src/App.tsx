@@ -125,6 +125,28 @@ export default function App() {
     setIndexOpen(false);
   }, []);
 
+  const handleResetSave = () => {
+    if (!window.confirm('Apagar o progresso salvo? O índice da entidade será bloqueado novamente.')) return;
+    try {
+      window.localStorage.removeItem('ha_unlocked_ersatz');
+    } catch {
+      // ignora erro de armazenamento
+    }
+    setErsatzUnlocked(false);
+    playStampThud();
+  };
+
+  const handleResetSave = () => {
+    try {
+      window.localStorage.removeItem('ha_unlocked_ersatz');
+    } catch {
+      // ignora erro de armazenamento
+    }
+    setErsatzUnlocked(false);
+    setIndexOpen(false);
+    playStampThud();
+  };
+
   const handleToggleSound = () => {
     const nowMuted = toggleHubAmbience();
     setSoundOn(!nowMuted);
@@ -239,6 +261,13 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={handleResetSave}
+              className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#cf5558] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
+            >
+              Resetar save
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 playStampThud();
                 setAboutOpen(true);
@@ -246,6 +275,13 @@ export default function App() {
               className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#f0e7d4] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
             >
               Sobre a H.A.
+            </button>
+            <button
+              type="button"
+              onClick={handleResetSave}
+              className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#cf5558] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
+            >
+              Resetar save
             </button>
           </nav>
         </div>
