@@ -130,6 +130,13 @@
   /* ================= HUD ================= */
   #hud { position:fixed; inset:0; pointer-events:none; display:none; z-index:10; }
   #hud.on { display:block; }
+  /* ABIL: habilidade "Prender a respiração" (remover: HABILIDADE=false no JS, ou apagar tudo marcado ABIL) */
+  #abil { display:none; position:absolute; left:calc(22px + env(safe-area-inset-left)); top:calc(142px + env(safe-area-inset-top)); width:96px; pointer-events:auto; cursor:pointer; font:700 10px ui-monospace,monospace; letter-spacing:.12em; color:#d8cdb4; align-items:center; gap:6px; flex-wrap:wrap; }
+  #abil b { border:1px solid currentColor; padding:1px 5px; }
+  #abil i { display:block; flex-basis:100%; height:4px; background:rgba(216,205,180,.18); }
+  #abil u { display:block; height:100%; width:100%; background:#d8cdb4; }
+  #abil.on { color:#7fb6d6; } #abil.on u { background:#7fb6d6; } #abil.cd { color:#8a8576; } #abil.cd u { background:#8a8576; }
+  #abilVig { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .4s; background:radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,.85) 100%); }
   #heart { position:absolute; left:calc(22px + env(safe-area-inset-left)); top:calc(84px + env(safe-area-inset-top)); width:46px; height:46px; opacity:0; pointer-events:none; }
   #heart img { position:relative; z-index:1; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 0 6px rgba(229,50,59,.55)); will-change:transform; }
   #heart i { position:absolute; inset:6px; border:2px solid rgba(229,50,59,.9); border-radius:50%; opacity:0; animation:hw 1.1s ease-out forwards; }
@@ -484,6 +491,7 @@
 <div id="scareFlash"></div>
 
 <div id="hud">
+  <div id="abilVig"></div><div id="abil" title="Prender a respiração"><b>Q</b><span id="abilTxt">FÔLEGO</span><i><u id="abilBar"></u></i></div>
   <div id="heart" aria-hidden="true"><img id="heartImg" src="coracao.png" alt=""></div>
   <div class="cam-corner tl" aria-hidden="true"></div>
   <div class="cam-corner tr" aria-hidden="true"></div>
@@ -548,6 +556,7 @@
         <ol>
           <li>Encontre os <b>3 selos</b> que sustentam a distorção deste setor.</li>
           <li>Quebre as correntes do <b>portão blindado sul</b>.</li>
+          <li id="abilHelp" style="display:none">Segure o fôlego com <kbd>Q</kbd>: por 5 s seus passos e ações fazem bem menos barulho (depois há recarga).</li>
           <li>Ele <b>ouve</b> passos e portas. Agache (<kbd>C</kbd>) ou esconda-se em <b>buracos</b>, <b>caixas abertas</b> e <b>armários</b>.</li>
         </ol>
       </div>
@@ -3440,6 +3449,11 @@
   };
 
   // choro soluçante da criatura
+  A.gasp = function () { // arfada ao soltar o fôlego (ABIL)
+    if (!A.ready) return;
+    const t = ctx.currentTime;
+    burst(master, t, 0.55, 'bandpass', 1100, 0.8, 0.5, 0.05); burst(master, t, 0.5, 'lowpass', 500, 0.7, 0.3, 0.05);
+  };
   A.cry = function (x, z, dur) {
     if (!A.ready) return;
     const t0 = ctx.currentTime, p = at(x, z, 1.5);
@@ -5447,6 +5461,42 @@
   // coração pulsante: quanto mais perto o monstro, mais rápido bate e mais ondas vermelhas solta
   const heartEl = $('heart'), heartImg = $('heartImg');
   let heartPh = 0;
+  // ===== ABIL: HABILIDADE "PRENDER A RESPIRAÇÃO" — tecla Q (ou toque no ícone). Remover: HABILIDADE = false, ou apagar este bloco =====
+  const HABILIDADE = true;
+  const AB = { on: false, air: 5, cd: 0, cdMax: 4 };
+  let abSim = null;
+  const abilEl = $('abil'), abilBar = $('abilBar'), abilTxt = $('abilTxt'), abilVig = $('abilVig');
+  function abilEnd(gasp) {
+    AB.on = false; AB.cdMax = gasp ? 10 : 4; AB.cd = AB.cdMax;
+    if (!sim.player.hide) SFX.setMuffled(false);
+    if (gasp) { SFX.gasp(); sim.noise(sim.player.x, sim.player.z, 9); }
+  }
+  function abilToggle() {
+    if (!HABILIDADE || phase !== 'play' || !sim) return;
+    if (AB.on) abilEnd(false);
+    else if (AB.cd <= 0) { AB.on = true; AB.air = 5; if (!sim.player.hide) SFX.setMuffled(true); }
+  }
+  if (HABILIDADE) {
+    $('abilHelp').style.display = ''; abilEl.style.display = 'flex';
+    window.addEventListener('keydown', e => { if (e.code === 'KeyQ' && !e.repeat) abilToggle(); });
+    abilEl.addEventListener('pointerdown', e => { e.preventDefault(); abilToggle(); });
+  }
+  window.__abil = function (dt) {
+    if (!HABILIDADE) return;
+    if (sim !== abSim) { // nova partida: reinicia e faz os passos/portas ficarem bem mais silenciosos enquanto prende o fôlego
+      abSim = sim; AB.on = false; AB.air = 5; AB.cd = 0;
+      if (sim) { const o = sim.noise; sim.noise = (x, z, r) => o(x, z, AB.on ? r * 0.3 : r); }
+    }
+    if (!sim || phase !== 'play') { AB.on = false; window.__abOn = false; abilVig.style.opacity = 0; return; }
+    if (AB.on) { AB.air -= dt; if (AB.air <= 0) abilEnd(true); } else if (AB.cd > 0) AB.cd -= dt;
+    window.__abOn = AB.on;
+    abilEl.className = AB.on ? 'on' : (AB.cd > 0 ? 'cd' : '');
+    abilTxt.textContent = AB.on ? 'SEGURANDO' : (AB.cd > 0 ? 'RECUPERA' : 'FÔLEGO');
+    abilBar.style.width = (AB.on ? AB.air / 5 * 100 : (AB.cd > 0 ? (1 - AB.cd / AB.cdMax) * 100 : 100)).toFixed(0) + '%';
+    abilVig.style.opacity = AB.on ? 0.8 : 0;
+  };
+  // ===== fim ABIL =====
+
   let ambNoiseT = 25;
   function ambientNoise(dt) { // ruídos do local (latas, ferro, madeira) que o monstro também escuta e vai investigar
     if (phase !== 'play' || !sim) return;
@@ -5461,12 +5511,13 @@
   }
   function updateHeart(dt) {
     ambientNoise(dt);
+    if (window.__abil) window.__abil(dt);
     const d = sim && sim.dist;
     if (phase !== 'play') return; // o HUD (e o coração) só aparece jogando
     const k = d != null ? Math.max(0, Math.min(1, 1 - d / 18)) : 0;
     heartEl.style.opacity = 0.55 + 0.45 * k;
     if (Math.random() < dt * (0.03 + 0.25 * k) && !(FX.blackT > 0)) FX.blackT = 0.22; // luz pisca no escuro
-    heartPh += dt * (0.8 + 2.7 * k * k); // ~48 bpm calmo -> ~210 bpm colado
+    heartPh += dt * (0.8 + 2.7 * k * k) * (window.__abOn ? 0.4 : 1); // ~48 bpm calmo -> ~210 bpm colado
     if (heartPh >= 1) {
       heartPh -= 1;
       if (k > 0.05 && heartEl.childElementCount < 6) {
