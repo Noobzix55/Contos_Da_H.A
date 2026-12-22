@@ -16,7 +16,7 @@ import { DossierFolder, type DossierCase } from './components/DossierFolder';
 import { DrawerIntro } from './components/DrawerIntro';
 import { NewspaperIndexModal } from './components/NewspaperIndexModal';
 
-const EMBLEM_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg';
+const EMBLEM_SRC = `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg`;
 
 const CASES: DossierCase[] = [
   {
@@ -32,9 +32,9 @@ const CASES: DossierCase[] = [
     statusLabel: 'Dossiê disponível para consulta',
     openable: true,
     stampText: 'Liberado',
-    gameUrl: '/assets/aistudio/Campo_Trincheiras_PS1.html',
+    gameUrl: `${import.meta.env.BASE_URL}assets/aistudio/Campo_Trincheiras_PS1.html`,
     entityLabel: 'Entidade desconhecida',
-    entityImage: '/assets/aistudio/download_4558453f.jpg',
+    entityImage: `${import.meta.env.BASE_URL}assets/aistudio/download_4558453f.jpg`,
   },
   {
     id: 'caso-02',

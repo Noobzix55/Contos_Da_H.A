@@ -11,7 +11,7 @@ interface ArchivalModalProps {
   showEmblem?: boolean;
 }
 
-const EMBLEM_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg';
+const EMBLEM_SRC = `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg`;
 
 export function ArchivalModal({
   open,
