@@ -1,0 +1,6 @@
+{
+  "name": "Lavanderia",
+  "description": "Jogo de terror 3D estilo PS1 com cutscene de abertura e história de suspense.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0b0908;
+    color: #e8dec7;
+    font-family: var(--font-serif);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Textura sutil de papel / película de arquivo */
+.ha-grain {
+  background-image:
+    radial-gradient(rgba(232, 222, 199, 0.04) 1px, transparent 0),
+    radial-gradient(rgba(122, 25, 29, 0.05) 1px, transparent 0);
+  background-size: 24px 24px, 37px 37px;
+  background-position: 0 0, 11px 17px;
+}
+
+/* Superfície de pasta manila envelhecida */
+.ha-manila {
+  background:
+    radial-gradient(ellipse 90% 70% at 18% 8%, rgba(255, 248, 228, 0.28), transparent 62%),
+    radial-gradient(ellipse 80% 75% at 88% 92%, rgba(92, 62, 28, 0.28), transparent 64%),
+    repeating-linear-gradient(0deg, rgba(50, 34, 16, 0.024) 0 2px, transparent 2px 6px),
+    linear-gradient(155deg, #d8c6a3 0%, #c8b38b 54%, #b59d73 100%);
+}
+
+/* Superfície escura de pasta lacrada */
+.ha-sealed {
+  background:
+    radial-gradient(ellipse 85% 65% at 20% 10%, rgba(124, 26, 29, 0.22), transparent 62%),
+    radial-gradient(ellipse 75% 70% at 85% 90%, rgba(0, 0, 0, 0.45), transparent 64%),
+    repeating-linear-gradient(0deg, rgba(255, 240, 220, 0.015) 0 2px, transparent 2px 6px),
+    linear-gradient(160deg, #211917 0%, #171110 55%, #110d0c 100%);
+}
+
+/* Superfície de folha de documento interna */
+.ha-paper-sheet {
+  background:
+    radial-gradient(ellipse 75% 60% at 20% 12%, rgba(255, 252, 242, 0.35), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(60, 42, 20, 0.028) 0 1px, transparent 1px 22px),
+    linear-gradient(165deg, #ebe2ce 0%, #dfd2b6 62%, #d2c19f 100%);
+}
+
+@keyframes haFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes haCurtainIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes haCoverLeft {
+  0% { transform: translateX(0); }
+  58% { transform: translateX(0); }
+  100% { transform: translateX(-104%); }
+}
+
+@keyframes haCoverRight {
+  0% { transform: translateX(0); }
+  58% { transform: translateX(0); }
+  100% { transform: translateX(104%); }
+}
+
+@keyframes haFileZoom {
+  0% { opacity: 0; transform: scale(0.92); }
+  22% { opacity: 1; transform: scale(1); }
+  62% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+.ha-rise {
+  animation: haFadeRise 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.ha-curtain {
+  animation: haCurtainIn 0.32s ease-out both;
+}
+
+.ha-cover-left {
+  animation: haCoverLeft 1.15s cubic-bezier(0.7, 0.02, 0.24, 1) forwards;
+}
+
+.ha-cover-right {
+  animation: haCoverRight 1.15s cubic-bezier(0.7, 0.02, 0.24, 1) forwards;
+}
+
+.ha-file-zoom {
+  animation: haFileZoom 1.15s cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+}
+
+@keyframes haMysteryPulse {
+  0%, 100% {
+    opacity: 0.78;
+    text-shadow: 0 0 10px rgba(201, 74, 77, 0.45), 0 2px 6px rgba(0, 0, 0, 0.85);
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 18px rgba(229, 88, 92, 0.85), 0 0 28px rgba(140, 24, 28, 0.55), 0 2px 6px rgba(0, 0, 0, 0.9);
+    transform: scale(1.06);
+  }
+}
+
+@keyframes haMysteryScan {
+  0% { transform: translateY(-120%); opacity: 0; }
+  35% { opacity: 0.45; }
+  70% { opacity: 0.2; }
+  100% { transform: translateY(220%); opacity: 0; }
+}
+
+.ha-mystery-frame {
+  background:
+    radial-gradient(ellipse 75% 75% at 50% 44%, rgba(124, 26, 29, 0.34), rgba(14, 9, 8, 0.95) 72%),
+    repeating-linear-gradient(0deg, rgba(255, 244, 224, 0.035) 0 1px, transparent 1px 4px),
+    linear-gradient(155deg, #1b1110 0%, #0d0807 100%);
+}
+
+.ha-mystery-glyph {
+  animation: haMysteryPulse 2.8s ease-in-out infinite;
+}
+
+.ha-mystery-scan {
+  background: linear-gradient(180deg, transparent 0%, rgba(214, 91, 95, 0.24) 50%, transparent 100%);
+  animation: haMysteryScan 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ha-rise,
+  .ha-curtain,
+  .ha-cover-left,
+  .ha-cover-right,
+  .ha-file-zoom,
+  .ha-mystery-glyph,
+  .ha-mystery-scan {
+    animation: none !important;
+  }
+  .ha-folder-motion {
+    transition: none !important;
+  }
+}
