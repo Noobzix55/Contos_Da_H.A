@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Caminhos relativos: funciona em /Contos_Da_H.A/ no GitHub Pages.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),

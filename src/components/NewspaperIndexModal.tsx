@@ -91,7 +91,7 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
             <div className="relative w-full aspect-[4/5] border-2 border-[#34291c] bg-[#18130e] overflow-hidden shadow-[inset_0_0_24px_rgba(0,0,0,0.65)]">
               <iframe
                 ref={iframeRef}
-                src="/assets/aistudio/Ersatz_Viewer.html"
+                src={`${import.meta.env.BASE_URL}assets/aistudio/Ersatz_Viewer.html`}
                 title="Modelo 3D girável do Cão de Trincheira (Ersatz)"
                 className="w-full h-full border-0 block"
               />

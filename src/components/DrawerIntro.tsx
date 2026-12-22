@@ -5,7 +5,7 @@ interface DrawerIntroProps {
   onComplete: () => void;
 }
 
-const EMBLEM_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg';
+const EMBLEM_SRC = `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-12-22_at_14.36.26_0da8b7a6.jpeg`;
 
 const FOLDERS = [
   { id: 'c1', label: 'Caso 01 · HA-017', title: 'Campo de Trincheiras', primary: true },
