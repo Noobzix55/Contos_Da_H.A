@@ -2751,6 +2751,7 @@
     if (!ctx) return;
     A.resume();
     ensureMenuBus();
+    A.stopDread();
     menuActive = true;
     const t = ctx.currentTime;
     // silencia o drone do jogo enquanto está na tela de menu
@@ -3387,8 +3388,87 @@
     burst(master, t, 3, 'lowpass', 900, 0.5, 0.18, 1.2);
   };
 
+  // ------------------------------------------------------------- trilha de pavor (atmosfera inspirada em Fear & Hunger, 100% sintetizada)
+  let dread = null, dreadTimer = 0, lastPl = null;
+  function dreadEvent() {
+    if (!ctx || !dread || ctx.state !== 'running') return;
+    const t = ctx.currentTime, r = Math.random();
+    if (r < 0.3) { const f = Math.random() < 0.5 ? 98 : 110; tone(dread, t, 6, 'sine', f, f * 0.99, 0.5, 0.02); tone(dread, t, 4, 'sine', f * 2.76, f * 2.75, 0.14, 0.02); } // sino fúnebre
+    else if (r < 0.5) burst(dread, t, 4, 'bandpass', rand(500, 1400), 7, 0.2, 1.4); // arrasto de cordas
+    else if (r < 0.7) { const f = rand(0, 1) < 0.5 ? 311.13 : 233.08; tone(dread, t, 7, 'sine', f, f * 1.01, 0.12, 3); tone(dread, t, 7, 'sine', f * 1.06, f * 1.07, 0.1, 3); } // coro dissonante
+    else if (lastPl) {
+      const x = lastPl.x, z = lastPl.z;
+      if (r < 0.82) A.whisper(x, z);
+      else if (r < 0.92) A.distantSlam(x + rand(-30, 30), z + rand(-30, 30));
+      else A.knock(x + rand(-14, 14), z + rand(-14, 14));
+    }
+  }
+  function dreadNext() { dreadTimer = setTimeout(() => { dreadEvent(); dreadNext(); }, rand(3500, 9000)); }
+  A.startDread = function () {
+    if (!ctx) return;
+    if (!dread) {
+      dread = ctx.createGain(); dread.gain.value = 0;
+      const wl = ctx.createBiquadFilter(); wl.type = 'lowpass'; wl.frequency.value = 220; wl.Q.value = 1.2;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+      const lg = ctx.createGain(); lg.gain.value = 110; lfo.connect(lg); lg.connect(wl.frequency); lfo.start();
+      [[55, 'sawtooth', 0], [58.27, 'sawtooth', 3], [82.41, 'triangle', -4], [41.2, 'sine', 0]].forEach(([fr, ty, dt]) => {
+        const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.detune.value = dt; o.connect(wl); o.start();
+      });
+      wl.connect(dread);
+      const ch = ctx.createGain(); ch.gain.value = 0.014;
+      const tl = ctx.createOscillator(); tl.frequency.value = 0.18;
+      const tg = ctx.createGain(); tg.gain.value = 0.012; tl.connect(tg); tg.connect(ch.gain); tl.start();
+      [392, 415.3, 622.25].forEach(fr => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr; o.connect(ch); o.start(); });
+      ch.connect(dread);
+      const d1 = ctx.createDelay(2); d1.delayTime.value = 0.53;
+      const fb = ctx.createGain(); fb.gain.value = 0.45; const wet = ctx.createGain(); wet.gain.value = 0.5;
+      dread.connect(d1); d1.connect(fb); fb.connect(d1); d1.connect(wet); wet.connect(master);
+      dread.connect(master);
+    }
+    dread.gain.setTargetAtTime(0.5, ctx.currentTime, 2);
+    if (!dreadTimer) dreadNext();
+  };
+  A.stopDread = function () {
+    if (!dread) return;
+    dread.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
+    clearTimeout(dreadTimer); dreadTimer = 0;
+  };
+
+  // choro soluçante da criatura
+  A.cry = function (x, z, dur) {
+    if (!A.ready) return;
+    const t0 = ctx.currentTime, p = at(x, z, 1.5);
+    for (let i = 0; i * 0.62 < dur; i++) {
+      const t = t0 + i * 0.62 + rand(-0.04, 0.06), o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(rand(250, 320), t); o.frequency.exponentialRampToValueAtTime(rand(150, 190), t + 0.45);
+      f.type = 'bandpass'; f.frequency.value = rand(650, 900); f.Q.value = 5;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(f); f.connect(g); g.connect(p); o.start(t); o.stop(t + 0.55);
+      burst(p, t + 0.4, 0.25, 'bandpass', 1500, 1, 0.12, 0.05);
+    }
+    cleanup(p, dur + 1.5);
+  };
+  // grito de dor
+  A.agony = function (x, z, dur) {
+    if (!A.ready) return;
+    const t = ctx.currentTime, p = at(x, z, 1.6), out = ctx.createGain(), ws = ctx.createWaveShaper();
+    const n = 256, cv = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const v = i * 2 / n - 1; cv[i] = Math.tanh(v * 3); }
+    ws.curve = cv; ws.connect(out); out.connect(p);
+    out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.8, t + 0.12);
+    out.gain.setValueAtTime(0.8, t + dur - 0.5); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.5); o.frequency.exponentialRampToValueAtTime(420, t + dur);
+    const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 7; vg.gain.value = 26; v.connect(vg); vg.connect(o.frequency);
+    [[900, 4], [2300, 6]].forEach(([fr, q]) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; o.connect(b); b.connect(ws); });
+    o.start(t); v.start(t); o.stop(t + dur + 0.1); v.stop(t + dur + 0.1);
+    burst(ws, t, dur, 'bandpass', 1800, 1.2, 0.35, 0.1);
+    cleanup(p, dur + 0.5);
+  };
+
   A.reset = function () {
     if (!ctx) return;
+    A.startDread();
     A.setMuffled(false);
     const t = ctx.currentTime;
     if (L.drone) L.drone.gain.setTargetAtTime(0.1, t, 0.4);
@@ -3400,6 +3480,7 @@
   // ------------------------------------------------------------- atualização contínua
   // st: { danger, chase, hidden, dt, killer:{x,z,v,state?}, player:{x,z,yaw}, exhausted?, sanity? }
   A.update = function (st) {
+    if (st.player) lastPl = st.player;
     if (!A.ready) return;
     const t = ctx.currentTime, dt = st.dt;
 
@@ -4927,7 +5008,7 @@
   }
 
   // ============================================================ cutscene de abertura
-  const CS_DUR = 29.5;
+  const CS_DUR = 36.9;
   const CS_SHOTS = [
     // 0: Portão sul amaldiçoado e Terra de Ninguém
     { t0: 0.0, t1: 5.6, zone: 'lav', fov0: 60, fov1: 56, fIn: 0.9, fOut: 0.45,
@@ -4949,8 +5030,12 @@
     { t0: 19.6, t1: 25.0, zone: 'lav', fov0: 58, fov1: 50, fIn: 0.32, fOut: 0.2,
       p0: [28.0, 1.28, 47.0], p1: [27.2, 1.22, 47.0], l0: [40.0, 1.48, 47.0], l1: [34.0, 1.56, 47.0],
       killer: [40.0, 47.0, -Math.PI / 2], danger: 0.62, hurt: 0.22, flash: 0 },
-    // 5: Casamata oeste — despertar na posição inicial do jogador
-    { t0: 25.0, t1: 29.5, zone: 'por', fov0: 66, fov1: 72, fIn: 0.65, fOut: 0.0,
+    // 5: A criatura chora de dor, a câmera se aproxima, ela se vira, grita para a tela e a câmera recua
+    { t0: 25.0, t1: 32.4, zone: 'lav', fov0: 62, fov1: 62, fIn: 0.5, fOut: 0.5,
+      p0: [29.5, 1.5, 47.0], p1: [29.5, 1.5, 47.0], l0: [36.0, 1.5, 47.0], l1: [36.0, 1.5, 47.0],
+      killer: [36.0, 47.0, Math.PI / 2], danger: 0.5, hurt: 0.1, flash: 0 },
+    // 6: Casamata oeste — despertar na posição inicial do jogador
+    { t0: 32.4, t1: 36.9, zone: 'por', fov0: 66, fov1: 72, fIn: 0.65, fOut: 0.0,
       p0: [7.0, 1.18, 4.7], p1: [7.0, 1.62, 5.0], l0: [7.0, 1.22, 9.5], l1: [7.0, 1.62, 10.0],
       killer: [49, 27, 0], danger: 0.14, hurt: 0.02, flash: 1 }
   ];
@@ -4962,7 +5047,7 @@
     { t0: 15.8, t1: 19.4, kicker: 'OS 3 SELOS', text: 'Três selos sustentam essa fenda aberta. Eles foram escondidos nos bunkers e trincheiras.' },
     { t0: 19.8, t1: 22.7, kicker: 'SILÊNCIO', text: 'No escuro, só os olhos e as cores dele vazam pela neblina — quase não vê quem se esconde…' },
     { t0: 22.8, t1: 24.8, kicker: 'CUIDADO', text: '…mas ouve cada tábua rangendo. Cada porta de ferro batendo.' },
-    { t0: 26.1, t1: 29.1, kicker: 'AGORA', text: 'Encontre os 3 selos, quebre a distorção e fuja antes que a trincheira te engula.' }
+    { t0: 33.5, t1: 36.5, kicker: 'AGORA', text: 'Encontre os 3 selos, quebre a distorção e fuja antes que a trincheira te engula.' }
   ];
   const cs = { active: false, leaving: false, t: 0, lineIdx: -1, shotIdx: -1, sfx: {}, stepT: 0, zone: '' };
   const csK = { x: 40.0, z: 47.0, yaw: -Math.PI / 2, v: 0, animPhase: 0, state: 'patrol', sub: 'walk', lookPhase: 0 };
@@ -5009,7 +5094,7 @@
 
   const CS_SPEED = 1.5; // cutscene 1.5x mais rápida (29.5s -> ~20s)
   function updateCutscene(dt) {
-    cs.t += dt * CS_SPEED;
+    cs.t += dt * ((cs.t >= 25.0 && cs.t < 32.4) ? 1 : CS_SPEED); // cena do choro em tempo real (áudio sincronizado)
     const t = cs.t;
     if (t >= CS_DUR) { startGame(true); return; }
 
@@ -5066,12 +5151,15 @@
     onceCS('mbox1', t >= 15.9, () => SFX.musicBox(36, 6));
     onceCS('reveal', t >= 23.6, () => { SFX.chaseStart(csK.x, csK.z); flick.z[4] = 0.7; });
     onceCS('blackout', t >= 24.75, () => { FX.blackT = 0.75; SFX.blackout(); });
-    onceCS('flashon', t >= 26.25, () => SFX.click());
+    onceCS('cry', t >= 25.45, () => SFX.cry(36.0, 47.0, 3.4));
+    onceCS('scream', t >= 29.7, () => { SFX.agony(36.0, 47.0, 2.2); SFX.jumpscare(); });
+    onceCS('flashon', t >= 33.65, () => SFX.click());
 
     // posição e tremor sutil da câmera (câmera na mão)
     const cx = lerp(sh.p0[0], sh.p1[0], e);
     const cy = lerp(sh.p0[1], sh.p1[1], e);
     const cz = lerp(sh.p0[2], sh.p1[2], e);
+    let cryFov = 0;
     const sw = si === 4 ? 0.018 : 0.012;
     camera.position.set(cx + Math.sin(t * 0.9) * sw, cy + Math.sin(t * 1.4) * (sw * 0.65), cz + Math.cos(t * 0.7) * sw);
     csLook.set(lerp(sh.l0[0], sh.l1[0], e), lerp(sh.l0[1], sh.l1[1], e), lerp(sh.l0[2], sh.l1[2], e));
@@ -5081,17 +5169,28 @@
       camera.position.x += (Math.random() - 0.5) * 0.03 * k;
       camera.position.y += (Math.random() - 0.5) * 0.025 * k;
       camera.rotation.z += Math.sin(t * 18) * 0.018 * k;
-    } else if (si !== 5) {
+    } else if (si !== 6) {
       camera.rotation.z += Math.sin(t * 0.55) * 0.008;
     }
-    camera.fov = lerp(sh.fov0, sh.fov1, e);
+    if (si === 5) {
+      const lt = t - sh.t0, sm = w => w * w * (3 - 2 * w);
+      let px, shk = 0;
+      if (lt < 3.6) { const w = sm(lt / 3.6); px = lerp(29.5, 34.3, w); cryFov = lerp(62, 46, w); }
+      else if (lt < 4.7) { px = 34.3; cryFov = 46; }
+      else if (lt < 6.0) { px = 34.3 + 0.5 * (lt - 4.7) / 1.3; cryFov = 40; shk = 0.05; }
+      else { const w = sm(clamp((lt - 6.0) / 1.4, 0, 1)); px = lerp(34.8, 28.5, w); cryFov = lerp(40, 72, w); shk = 0.03 * (1 - w); }
+      camera.position.set(px + (Math.random() - 0.5) * shk, 1.5 + (Math.random() - 0.5) * shk, 47 + (Math.random() - 0.5) * shk);
+      camera.lookAt(csLook);
+      if (shk > 0) camera.rotation.z += Math.sin(t * 40) * shk * 0.6;
+    }
+    camera.fov = si === 5 ? cryFov : lerp(sh.fov0, sh.fov1, e);
     camera.updateProjectionMatrix();
     G.uCam.value.copy(camera.position);
 
     // lanterna liga somente no despertar final (plano 5)
     let flashOn = 0;
-    if (sh.flash && t >= 26.25) {
-      const ft = t - 26.25;
+    if (sh.flash && t >= 33.65) {
+      const ft = t - 33.65;
       flashOn = ft < 0.22 ? (Math.floor(ft * 26) % 2 === 0 ? 1 : 0.15) : 1;
     }
     G.uFlashOn.value = flashOn;
@@ -5102,7 +5201,7 @@
     G.uFlashDir.value.copy(csDir);
 
     // luzes da casa + piscadas
-    houseLights(dt, sh.danger, si === 4);
+    houseLights(dt, sh.danger, si === 4 || si === 5);
     if (si === 4 && t >= 23.4 && t < 24.75) {
       G.uZone.value[4] = Math.random() < 0.35 ? 0.14 : 1.15;
     }
@@ -5128,6 +5227,20 @@
       poseKiller(csK, t, dt);
       killerLight(csK);
       killerExtra.value.addScalar(t >= 23.4 && t < 24.75 ? 0.24 : 0.14);
+    } else if (si === 5) {
+      const lt = t - sh.t0, turn = clamp((lt - 4.0) / 0.7, 0, 1), scr = lt >= 4.7 && lt < 6.1;
+      csK.x = 36.0; csK.z = 47.0; csK.v = 0;
+      csK.yaw = Math.PI / 2 - Math.PI * turn * turn * (3 - 2 * turn);
+      csK.state = scr ? 'kill' : 'investigate'; csK.sub = 'wait';
+      poseKiller(csK, t, dt);
+      const R = killer.rig;
+      if (lt < 4.0) {
+        const sob = Math.max(0, Math.sin(lt * 10.1));
+        R.torso.rotation.x += 0.38 + sob * 0.07; R.torso.rotation.z += Math.sin(lt * 10.1) * 0.05; R.head.rotation.x += 0.45;
+        if (R.jaw) R.jaw.rotation.x = 0.12 + sob * 0.1;
+      } else if (scr) { R.head.rotation.x -= 0.5; R.torso.rotation.x -= 0.1; killer.root.position.x += (Math.random() - 0.5) * 0.03; }
+      killerLight(csK);
+      killerExtra.value.addScalar(scr ? 0.3 : 0.12);
     } else {
       csK.x = sh.killer[0]; csK.z = sh.killer[1]; csK.yaw = sh.killer[2]; csK.v = 0;
       csK.state = 'patrol'; csK.sub = 'wait';
@@ -5161,8 +5274,8 @@
     P.uFade.value = clamp(fade, 0, 1);
     P.uDanger.value = sh.danger;
     P.uHurt.value = sh.hurt;
-    P.uStrobe.value = (t >= 24.58 && t < 24.75 && Math.floor(t * 28) % 2 === 0) ? 0.45 : 0;
-    P.uInsane.value = si === 4 ? 0.16 : 0.03;
+    P.uStrobe.value = ((t >= 24.58 && t < 24.75) || (t >= 29.7 && t < 30.1)) && Math.floor(t * 28) % 2 === 0 ? 0.45 : 0;
+    P.uInsane.value = si === 4 ? 0.16 : si === 5 ? 0.18 : 0.03;
     P.uTunnel.value = si === 4 ? 0.25 : 0.05;
 
     renderScene();
@@ -5297,6 +5410,7 @@
     if (phase !== 'play') return; // o HUD (e o coração) só aparece jogando
     const k = d != null ? Math.max(0, Math.min(1, 1 - d / 18)) : 0;
     heartEl.style.opacity = 0.55 + 0.45 * k;
+    if (Math.random() < dt * (0.03 + 0.25 * k) && !(FX.blackT > 0)) FX.blackT = 0.22; // luz pisca no escuro
     heartPh += dt * (0.8 + 2.7 * k * k); // ~48 bpm calmo -> ~210 bpm colado
     if (heartPh >= 1) {
       heartPh -= 1;
