@@ -7,11 +7,11 @@ interface NewspaperIndexModalProps {
 }
 
 const FACTS: [string, string][] = [
-  ['AMEAÇA', 'Extrema — contato direto é fatal.'],
-  ['AUDIÇÃO', 'Alta — reage a passos corridos e portas de ferro.'],
-  ['VISÃO', 'Fraca no escuro; esconder-se em buracos ou caixas oculta você.'],
-  ['RUGIDO', 'Ecoa pelas trincheiras enquanto patrulha o setor.'],
-  ['ALERTA', 'Ao avistar uma vítima, solta três latidas fortes de raiva.'],
+  ['AMEAÇA', 'Extrema — ataca com as próprias garras; contato direto é fatal.'],
+  ['AUDIÇÃO', 'Alta — reage a passos corridos e portas de ferro. Arrasta as unhas nas paredes ao procurar.'],
+  ['BOTE', 'Agacha rente à lama com os olhos azul-gelo em brasa, trava a direção e dispara em investida explosiva; desviar para o lado o faz derrapar na parede, e o Flash [Q] interrompe o ataque com atordoamento extra (+1,6s).'],
+  ['MEMÓRIA', 'Grava setores e esconderijos usados anteriormente pela vítima.'],
+  ['ALERTA', 'Encara em silêncio inclinando o crânio sob o capacete; ao perseguir, solta três latidas fortes de raiva.'],
 ];
 
 export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps) {
@@ -101,14 +101,14 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
               ⇆ arraste para girar 360°
             </div>
 
-            <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+            <div className="mt-2.5 grid grid-cols-4 gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setAutoRot(false);
                   sendMsg({ type: 'ERSATZ_ROT', dir: -1 });
                 }}
-                className="py-1.5 border border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] font-mono text-[10px] uppercase tracking-[0.08em] text-[#1e1710] cursor-pointer"
+                className="py-1.5 border border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#1e1710] cursor-pointer"
               >
                 ◀ girar
               </button>
@@ -119,7 +119,7 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
                   setZoomFace(next);
                   sendMsg({ type: 'ERSATZ_ZOOM', value: next });
                 }}
-                className={`py-1.5 border font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer ${
+                className={`py-1.5 border font-mono text-[9.5px] uppercase tracking-[0.06em] cursor-pointer ${
                   zoomFace
                     ? 'border-[#7b191c] bg-[#7b191c] text-white'
                     : 'border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] text-[#1e1710]'
@@ -134,7 +134,7 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
                   setAutoRot(next);
                   sendMsg({ type: 'ERSATZ_AUTO', value: next });
                 }}
-                className={`py-1.5 border font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer ${
+                className={`py-1.5 border font-mono text-[9.5px] uppercase tracking-[0.06em] cursor-pointer ${
                   autoRot
                     ? 'border-[#2f2519] bg-[#2f2519] text-[#efe5ce]'
                     : 'border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] text-[#1e1710]'
@@ -148,7 +148,7 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
                   setAutoRot(false);
                   sendMsg({ type: 'ERSATZ_ROT', dir: 1 });
                 }}
-                className="py-1.5 border border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] font-mono text-[10px] uppercase tracking-[0.08em] text-[#1e1710] cursor-pointer"
+                className="py-1.5 border border-[#4d3d28]/60 bg-[#d5c6a3] hover:bg-[#c5b28a] font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#1e1710] cursor-pointer"
               >
                 girar ▶
               </button>
@@ -172,18 +172,20 @@ export function NewspaperIndexModal({ open, onClose }: NewspaperIndexModalProps)
 
             <div className="mt-4 space-y-3 font-serif text-[15px] leading-relaxed text-[#251c12] md:text-justify">
               <p>
-                Relatos da frente norte descrevem uma figura corcunda de sobretudo militar
-                encharcado de lama, cuja cabeça se esconde sob um capacete Brodie enferrujado. Na
-                escuridão da trincheira, apenas dois olhos azul-gelo de tamanhos diferentes brilham
-                sob a aba negra — e, quando inclina o crânio, um terceiro olho espreita diretamente
-                da sombra.
+                Relatos da frente norte descrevem uma figura corcunda de pelagem negra coberta por
+                um sobretudo militar encharcado de lama, cuja cabeça se esconde sob um capacete
+                Brodie enferrujado. Uma cauda escura projeta-se do lado esquerdo do ventre e curva-se
+                para cima. Na escuridão, apenas dois olhos azul-gelo de tamanhos diferentes brilham
+                sob a aba negra — e, quando inclina o crânio, um terceiro olho espreita da sombra.
               </p>
               <p>
-                Segundo os arquivos da H.A., criaturas como o Ersatz não vivem neste plano: quando
-                aparecem, distorcem o mundo ao redor para transformá-lo em seu habitat de caça —
-                trocando concreto e luz por lama, arame farpado e abrigos escuros. Carne crua
-                enxertada rasga seu peito entre correias encardidas, enquanto o focinho torto expõe
-                presas afiadas e uma baioneta oxidada pende da mão direita.
+                Segundo os arquivos da H.A., criaturas como o Ersatz não pertencem a este plano:
+                quando surgem, distorcem o terreno ao redor para erguer um habitat de caça feito de
+                lama, arame farpado e abrigos sem saída. Desprovido de armas, rasga as vítimas com
+                as próprias garras, arranhando paredes e derrubando objetos enquanto ronda sempre
+                próximo do alvo. Quando encontra linha de visão, agacha rente à lama e dispara um
+                bote explosivo — errar o salto contra o concreto é uma das poucas brechas para
+                sobreviver.
               </p>
             </div>
 

@@ -73,7 +73,10 @@ export function DrawerIntro({ onComplete }: DrawerIntroProps) {
 
       {/* Gabinete de aço e gaveta se abrindo em perspectiva */}
       <div className="relative w-full max-w-2xl px-6 flex flex-col items-center">
-        <div className="mb-6 flex items-center gap-3 font-mono text-[11px] tracking-[0.24em] uppercase text-[#a8987e]/85">
+        <div className="mb-2 px-3 py-1 border border-[#8e282b]/50 bg-[#1a0b0c]/75 font-mono text-[9.5px] tracking-[0.22em] uppercase text-[#cfa2a3]">
+          Gaveta A-01 · Setor Norte · Acesso Nível 04
+        </div>
+        <div className="mb-5 flex items-center gap-3 font-mono text-[11px] tracking-[0.24em] uppercase text-[#a8987e]/85">
           <span>Contos Da H.A</span>
           <span aria-hidden="true">·</span>
           <span>

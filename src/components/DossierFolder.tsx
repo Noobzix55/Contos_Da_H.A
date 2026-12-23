@@ -66,7 +66,7 @@ export function DossierFolder({
         </div>
 
         {/* Corpo principal da pasta manila */}
-        <div className="ha-manila ha-folder-motion relative z-20 rounded-sm rounded-tl-none border border-[#6e5838] p-6 sm:p-8 shadow-[0_22px_50px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,248,225,0.45)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5">
+        <div className="ha-manila ha-folder-motion relative z-20 rounded-sm rounded-tl-none border border-[#6e5838] border-l-4 border-l-[#7b191c] p-6 sm:p-8 shadow-[0_22px_50px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,248,225,0.45)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5">
           {/* Vinco sutil no topo */}
           <div
             aria-hidden="true"
@@ -151,11 +151,24 @@ export function DossierFolder({
                   {item.summary}
                 </p>
 
+                {/* Manifesto de anexos da pasta (sem spoiler da criatura) */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-[0.12em] uppercase text-[#433322]">
+                  <span className="px-2 py-0.5 border border-[#6e5838]/55 bg-[#d6c49f]/65">
+                    Fita {item.code}
+                  </span>
+                  <span className="px-2 py-0.5 border border-[#6e5838]/55 bg-[#d6c49f]/65">
+                    Câmera de Campo
+                  </span>
+                  <span className="px-2 py-0.5 border border-[#6e5838]/55 bg-[#d6c49f]/65">
+                    3 Anexos
+                  </span>
+                </div>
+
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[12px] font-mono text-[#4a3925]">
                     {item.statusLabel}
                   </span>
-                  <span className="inline-flex items-center gap-2 font-mono text-[12px] font-medium tracking-[0.14em] uppercase text-[#1a130c] transition-colors group-hover:text-[#7b191c]">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 border border-[#1a130c]/25 bg-[#1a130c]/5 group-hover:bg-[#7b191c] group-hover:border-[#7b191c] group-hover:text-[#f7efe0] font-mono text-[11.5px] font-medium tracking-[0.14em] uppercase text-[#1a130c] transition-colors">
                     Abrir pasta
                     <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
@@ -215,7 +228,7 @@ export function DossierFolder({
       </div>
 
       {/* Corpo da pasta lacrada */}
-      <div className="ha-sealed ha-folder-motion relative z-20 rounded-sm rounded-tl-none border border-[#3c2d29] p-5 transition-all duration-300 ease-out group-hover:-translate-y-1 group-hover:border-[#6e2427] shadow-[0_14px_34px_rgba(0,0,0,0.6)]">
+      <div className="ha-sealed ha-folder-motion relative z-20 rounded-sm rounded-tl-none border border-[#3c2d29] border-l-4 border-l-[#6a2629] p-5 transition-all duration-300 ease-out group-hover:-translate-y-1 group-hover:border-[#6e2427] shadow-[0_14px_34px_rgba(0,0,0,0.6)]">
         <div className="flex items-start gap-3.5">
           {/* Miniatura com ? animado para dossiês ainda não concluídos */}
           <div

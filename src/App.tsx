@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import {
   playPaperRustle,
   playStampThud,
@@ -28,7 +28,7 @@ const CASES: DossierCase[] = [
     yearLabel: 'Frente Norte · 02:14',
     genreLabel: 'Terror em 1ª pessoa',
     summary:
-      'Quando essas criaturas surgem, distorcem o mundo ao redor para moldá-lo em seu habitat de caça — transformando o setor em lama, arame farpado e abrigos sem fim. Três amuletos corrompidos sustentam a fenda aberta — e algo nasceu para caçar quem entrar.',
+      'Quando essas criaturas surgem, distorcem o mundo ao redor para moldá-lo em seu habitat de caça — transformando o setor em lama, arame farpado e abrigos sem fim. Três ferramentas espalhadas pelos abrigos podem romper o portão sul — mas algo caça quem tentar sair.',
     statusLabel: 'Dossiê disponível para consulta',
     openable: true,
     stampText: 'Liberado',
@@ -78,6 +78,9 @@ export default function App() {
   const [indexOpen, setIndexOpen] = useState(false);
   const [showDrawer, setShowDrawer] = useState(true);
   const [soundOn, setSoundOn] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'open' | 'sealed'>('all');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState(false);
   const [ersatzUnlocked, setErsatzUnlocked] = useState(() => {
     try {
       return window.localStorage.getItem('ha_unlocked_ersatz') === '1';
@@ -86,6 +89,7 @@ export default function App() {
     }
   });
   const timerRef = useRef<number | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
 
   const syncUnlockFromStorage = useCallback(() => {
     try {
@@ -113,6 +117,7 @@ export default function App() {
     return () => {
       window.removeEventListener('message', onMessage);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
       stopHubAmbience();
     };
   }, []);
@@ -125,20 +130,37 @@ export default function App() {
     setIndexOpen(false);
   }, []);
 
+  const handleToggleSound = () => {
+    const nowMuted = toggleHubAmbience();
+    setSoundOn(!nowMuted);
+  };
+
   const handleResetSave = () => {
+    if (!confirmReset) {
+      playPaperRustle();
+      setConfirmReset(true);
+      if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = window.setTimeout(() => {
+        setConfirmReset(false);
+        resetTimerRef.current = null;
+      }, 4000);
+      return;
+    }
     try {
       window.localStorage.removeItem('ha_unlocked_ersatz');
     } catch {
       // ignora erro de armazenamento
     }
+    playStampThud();
+    setConfirmReset(false);
     setErsatzUnlocked(false);
     setIndexOpen(false);
-    playStampThud();
-  };
-
-  const handleToggleSound = () => {
-    const nowMuted = toggleHubAmbience();
-    setSoundOn(!nowMuted);
+    setResetFeedback(true);
+    if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = window.setTimeout(() => {
+      setResetFeedback(false);
+      resetTimerRef.current = null;
+    }, 2500);
   };
 
   const handleSelectCase = (item: DossierCase) => {
@@ -193,6 +215,8 @@ export default function App() {
     entityLabel: ersatzUnlocked ? 'Cão de Trincheira (Ersatz)' : 'Entidade desconhecida',
   };
   const sealedCases = CASES.slice(1);
+  const showPrimary = filter === 'all' || filter === 'open';
+  const showSealed = filter === 'all' || filter === 'sealed';
 
   return (
     <div className="relative min-h-screen w-full bg-[#0b0908] text-[#e8dec7] overflow-x-hidden flex flex-col">
@@ -207,53 +231,48 @@ export default function App() {
         className="pointer-events-none fixed inset-0 shadow-[inset_0_0_160px_rgba(0,0,0,0.85)]"
       />
 
-      {/* Cabeçalho minimalista da organização */}
-      <header className="relative z-10 w-full border-b border-[#e8dec7]/10">
-        <div className="mx-auto max-w-5xl px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+      {/* Cabeçalho institucional da organização */}
+      <header className="relative z-10 w-full border-b border-[#e8dec7]/14 bg-[#0d0a08]/90 backdrop-blur-[2px]">
+        {/* Faixa superior de classificação */}
+        <div className="w-full border-b border-[#8e282b]/35 bg-[#1b0b0c]/80">
+          <div className="mx-auto max-w-5xl px-5 sm:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#c79d9e]">
+            <span>H.A. · Divisão de Arquivo &amp; Contenção</span>
+            <span>Nível de Acesso 04 · Protocolo Ativo</span>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-5xl px-5 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 overflow-hidden border border-[#8e282b]/70 bg-[#78181b] shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 overflow-hidden border border-[#8e282b]/80 bg-[#78181b] shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
               <img
                 src={EMBLEM_SRC}
                 alt="Insígnia da organização H.A."
                 className="w-full h-full object-cover scale-125"
               />
             </div>
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <span className="font-display text-base sm:text-lg font-semibold tracking-[0.08em] text-[#f0e7d4] truncate">
+            <div className="flex flex-col min-w-0">
+              <span className="font-display text-base sm:text-lg font-semibold tracking-[0.09em] text-[#f2ead8] truncate leading-tight">
                 Contos Da H.A
               </span>
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline text-[#6e6353] text-xs"
-              >
-                ·
-              </span>
-              <span className="hidden sm:inline text-xs font-mono tracking-[0.1em] text-[#9b8f7a]">
-                Arquivo de Ocorrências
+              <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#9b8f7a] truncate">
+                Central de Dossiês · Setor Norte
               </span>
             </div>
           </div>
 
-          <nav className="flex items-center gap-5 sm:gap-6 shrink-0" aria-label="Opções do arquivo">
+          <nav className="flex items-center gap-4 sm:gap-5 shrink-0" aria-label="Opções do arquivo">
             <button
               type="button"
               onClick={handleToggleSound}
               aria-pressed={soundOn}
-              className="inline-flex items-center gap-2 min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#f0e7d4] transition-colors cursor-pointer focus:outline-none focus-visible:underline underline-offset-4"
+              className="inline-flex items-center gap-2 min-h-[38px] px-2.5 border border-[#e8dec7]/15 hover:border-[#e8dec7]/35 text-[11px] font-mono tracking-[0.12em] uppercase text-[#b9ae97] hover:text-[#f0e7d4] transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c94a4d]"
             >
               {soundOn ? (
                 <Volume2 className="w-3.5 h-3.5 text-[#cf5558]" />
               ) : (
                 <VolumeX className="w-3.5 h-3.5" />
               )}
-              <span className="hidden sm:inline">{soundOn ? 'Som ligado' : 'Som desligado'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleResetSave}
-              className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#cf5558] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
-            >
-              Resetar save
+              <span className="hidden sm:inline">{soundOn ? 'Som ativo' : 'Áudio'}</span>
             </button>
             <button
               type="button"
@@ -261,86 +280,179 @@ export default function App() {
                 playStampThud();
                 setAboutOpen(true);
               }}
-              className="min-h-[40px] text-xs font-mono tracking-[0.1em] text-[#b9ae97] hover:text-[#f0e7d4] hover:underline underline-offset-4 transition-colors cursor-pointer focus:outline-none focus-visible:underline"
+              className="min-h-[38px] px-3 border border-[#8e282b]/55 bg-[#200d0e]/70 hover:bg-[#7b191c]/85 text-[11px] font-mono tracking-[0.12em] uppercase text-[#e6d5d5] hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c94a4d]"
             >
-              Sobre a H.A.
+              Diretriz H.A.
             </button>
           </nav>
         </div>
       </header>
 
-      {/* Mesa principal de dossiês */}
-      <main className="relative z-10 flex-1 mx-auto w-full max-w-5xl px-5 sm:px-8 py-12 sm:py-16 flex flex-col justify-center">
-        {/* Identidade e título central */}
-        <section className="ha-rise text-center max-w-2xl mx-auto mb-12 sm:mb-14">
-          <div className="mx-auto mb-5 w-16 h-16 sm:w-20 sm:h-20 overflow-hidden border border-[#8e282b]/75 bg-[#78181b] shadow-[0_14px_38px_rgba(120,24,27,0.35),0_8px_24px_rgba(0,0,0,0.75)]">
-            <img
-              src={EMBLEM_SRC}
-              alt="Selo da organização H.A."
-              className="w-full h-full object-cover scale-125"
-            />
+      {/* Mesa principal do arquivo de dossiês */}
+      <main className="relative z-10 flex-1 mx-auto w-full max-w-5xl px-5 sm:px-8 py-9 sm:py-12 flex flex-col">
+        {/* Cabeçalho operacional do arquivo + contadores de catalogação */}
+        <section className="ha-rise border border-[#e8dec7]/12 bg-[#120e0c]/75 p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.45)] mb-7">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-start gap-4">
+              <div className="shrink-0 w-12 h-12 sm:w-14 sm:h-14 overflow-hidden border border-[#8e282b]/75 bg-[#78181b] shadow-[0_6px_22px_rgba(120,24,27,0.35)]">
+                <img
+                  src={EMBLEM_SRC}
+                  alt="Selo da organização H.A."
+                  className="w-full h-full object-cover scale-125"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#c46b6e]">
+                  Registro Geral · Armário A-01
+                </div>
+                <h1
+                  className="mt-1 font-display text-2xl sm:text-4xl font-semibold tracking-[0.06em] text-[#f2ead8] leading-[1.1]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Arquivo de Ocorrências H.A.
+                </h1>
+                <p className="mt-2 max-w-xl text-[13.5px] sm:text-sm leading-relaxed text-[#b2a690]">
+                  Cada pasta catalogada preserva fitas, transcrições e evidências sob custódia.
+                  Selecione um dossiê liberado para iniciar a reprodução.
+                </p>
+              </div>
+            </div>
+
+            {/* Painel de contagem do arquivo */}
+            <dl className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 gap-px bg-[#e8dec7]/12 border border-[#e8dec7]/12 shrink-0 md:w-[240px] font-mono tabular-nums">
+              <div className="bg-[#0e0a09] px-3 py-2">
+                <dt className="text-[9px] tracking-[0.16em] uppercase text-[#8f826e]">Pastas</dt>
+                <dd className="mt-0.5 text-base font-semibold text-[#f0e7d4]">03</dd>
+              </div>
+              <div className="bg-[#0e0a09] px-3 py-2">
+                <dt className="text-[9px] tracking-[0.16em] uppercase text-[#8f826e]">Liberadas</dt>
+                <dd className="mt-0.5 text-base font-semibold text-[#d9b86c]">01</dd>
+              </div>
+              <div className="bg-[#0e0a09] px-3 py-2">
+                <dt className="text-[9px] tracking-[0.16em] uppercase text-[#8f826e]">Lacradas</dt>
+                <dd className="mt-0.5 text-base font-semibold text-[#b85a5d]">02</dd>
+              </div>
+              <div className="bg-[#0e0a09] px-3 py-2">
+                <dt className="text-[9px] tracking-[0.16em] uppercase text-[#8f826e]">Índice</dt>
+                <dd className="mt-0.5 text-base font-semibold text-[#e6dec9]">
+                  {ersatzUnlocked ? '01/01' : '00/01'}
+                </dd>
+              </div>
+            </dl>
           </div>
+        </section>
 
-          <h1
-            className="font-display text-4xl sm:text-5xl md:text-[3.4rem] font-semibold tracking-[0.07em] text-[#f2ead8] leading-[1.1]"
-            style={{ textWrap: 'balance' }}
-          >
-            Contos Da H.A
-          </h1>
-
-          <p className="mt-4 text-[15px] sm:text-base leading-relaxed text-[#b2a690]">
-            Cada pasta abaixo guarda um relato recolhido e arquivado pela organização.
-            Selecione um dossiê liberado para abrir o registro.
-          </p>
+        {/* Barra de catálogo e filtros */}
+        <section
+          aria-label="Filtros do catálogo"
+          className="ha-rise mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#e8dec7]/14 pb-3"
+          style={{ animationDelay: '0.06s' }}
+        >
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Filtrar pastas">
+            {([
+              ['all', 'Todas (03)'],
+              ['open', 'Liberadas (01)'],
+              ['sealed', 'Lacradas (02)'],
+            ] as const).map(([key, label]) => {
+              const active = filter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    playPaperRustle();
+                    setFilter(key);
+                  }}
+                  className={`px-3 py-1.5 font-mono text-[10.5px] tracking-[0.14em] uppercase border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#7b191c] border-[#9e2c30] text-[#f7efe0]'
+                      : 'bg-[#120e0b]/70 border-[#e8dec7]/14 text-[#9e917d] hover:text-[#ebe2cf] hover:border-[#e8dec7]/30'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="hidden sm:flex items-center gap-5 font-mono text-[10px] tracking-[0.16em] uppercase text-[#7f7462]">
+            <span>Gaveta A-01</span>
+            <span>·</span>
+            <span>Custódia Permanente</span>
+          </div>
         </section>
 
         {/* Dossiê principal liberado */}
-        <section
-          aria-label="Dossiê liberado"
-          className="ha-rise"
-          style={{ animationDelay: '0.1s' }}
-        >
-          <DossierFolder
-            item={primaryCase}
-            primary
-            entityUnlocked={ersatzUnlocked}
-            onSelect={handleSelectCase}
-            onOpenIndex={() => {
-              playPaperRustle();
-              setIndexOpen(true);
-            }}
-            onHover={playPaperRustle}
-          />
-        </section>
-
-        {/* Pastas secundárias lacradas */}
-        <section
-          aria-label="Outros registros do arquivo"
-          className="ha-rise mt-10 sm:mt-12 grid grid-cols-1 md:grid-cols-2 gap-6"
-          style={{ animationDelay: '0.18s' }}
-        >
-          {sealedCases.map((item) => (
+        {showPrimary && (
+          <section
+            aria-label="Dossiê liberado"
+            className="ha-rise"
+            style={{ animationDelay: '0.1s' }}
+          >
             <DossierFolder
-              key={item.id}
-              item={item}
+              item={primaryCase}
+              primary
+              entityUnlocked={ersatzUnlocked}
               onSelect={handleSelectCase}
+              onOpenIndex={() => {
+                playPaperRustle();
+                setIndexOpen(true);
+              }}
               onHover={playPaperRustle}
             />
-          ))}
-        </section>
+          </section>
+        )}
+
+        {/* Pastas secundárias lacradas */}
+        {showSealed && (
+          <section
+            aria-label="Outros registros do arquivo"
+            className={`ha-rise ${showPrimary ? 'mt-9 sm:mt-11' : ''} grid grid-cols-1 md:grid-cols-2 gap-6`}
+            style={{ animationDelay: '0.18s' }}
+          >
+            {sealedCases.map((item) => (
+              <DossierFolder
+                key={item.id}
+                item={item}
+                onSelect={handleSelectCase}
+                onHover={playPaperRustle}
+              />
+            ))}
+          </section>
+        )}
       </main>
 
       {/* Rodapé discreto */}
       <footer className="relative z-10 w-full border-t border-[#e8dec7]/10">
         <div className="mx-auto max-w-5xl px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] font-mono text-[#7c7261]">
           <span>Contos Da H.A</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
               onClick={() => setShowDrawer(true)}
               className="text-[#9b8f7a] hover:text-[#e8dec7] underline-offset-4 hover:underline transition-colors cursor-pointer"
             >
               Rever gaveta
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={handleResetSave}
+              className={`inline-flex items-center gap-1.5 underline-offset-4 hover:underline transition-colors cursor-pointer ${
+                confirmReset
+                  ? 'text-[#e06c6f] font-medium'
+                  : resetFeedback
+                    ? 'text-[#d8c6a3]'
+                    : 'text-[#9b8f7a] hover:text-[#e8dec7]'
+              }`}
+            >
+              <RotateCcw className="w-3 h-3" />
+              {resetFeedback
+                ? 'Save resetado'
+                : confirmReset
+                  ? 'Confirmar reset?'
+                  : 'Resetar save'}
             </button>
             <span aria-hidden="true">·</span>
             <span>Use fones de ouvido ao abrir os registros.</span>

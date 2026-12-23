@@ -74,6 +74,25 @@ export function ArchivalModal({
           {title}
         </h2>
 
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 py-2.5 px-3 border border-[#725c3d]/45 bg-[#cbb995]/45 font-mono text-[10px] tracking-[0.12em] uppercase text-[#3f301e]">
+          <div>
+            <dt className="text-[#6d5940]">De:</dt>
+            <dd className="font-semibold text-[#1f170f]">Direção H.A.</dd>
+          </div>
+          <div>
+            <dt className="text-[#6d5940]">Para:</dt>
+            <dd className="font-semibold text-[#1f170f]">Operador Nível 04</dd>
+          </div>
+          <div>
+            <dt className="text-[#6d5940]">Classificação:</dt>
+            <dd className="font-semibold text-[#7b191c]">{stamp || 'Uso interno'}</dd>
+          </div>
+          <div>
+            <dt className="text-[#6d5940]">Protocolo:</dt>
+            <dd className="font-semibold text-[#1f170f]">Setor Norte · A-01</dd>
+          </div>
+        </dl>
+
         <div className="mt-4 pt-4 border-t border-[#725c3d]/40 space-y-3.5 text-[15px] leading-relaxed text-[#2c2116]">
           {body.map((paragraph, i) => (
             <p key={i}>{paragraph}</p>
