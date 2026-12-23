@@ -554,9 +554,9 @@
       <div class="card goal">
         <h3>Objetivo</h3>
         <ol>
-          <li>Encontre os <b>3 selos</b> que sustentam a distorção deste setor.</li>
+          <li>Encontre os <b>3 selos</b>, amuletos corrompidos que sustentam a distorção deste setor.</li>
           <li>Quebre as correntes do <b>portão blindado sul</b>.</li>
-          <li id="abilHelp" style="display:none">Segure o fôlego com <kbd>Q</kbd>: por 5 s seus passos e ações fazem bem menos barulho (depois há recarga).</li>
+          <li id="abilHelp" style="display:none"><b>Respiração muda</b> (<kbd>Q</kbd>): por 5 s seus passos e ações fazem bem menos barulho (depois há recarga).</li>
           <li>Ele <b>ouve</b> passos e portas. Agache (<kbd>C</kbd>) ou esconda-se em <b>buracos</b>, <b>caixas abertas</b> e <b>armários</b>.</li>
         </ol>
       </div>
@@ -637,6 +637,12 @@
       <button type="button" data-rain="45">Fraca</button>
       <button type="button" data-rain="0">Desligada</button>
     </div>
+    <div class="cfg-sep"></div>
+    <div class="cfg-row">
+      <label for="musicRange">Volume da música</label>
+      <span id="musicVal">100%</span>
+    </div>
+    <input type="range" id="musicRange" min="0" max="100" step="5" value="100">
     <p class="cfg-note">Ajusta o chiado da câmera e a intensidade visual/sonora da chuva nas trincheiras. A mudança vale na hora.</p>
     <div class="cfg-actions">
       <button type="button" id="cfgCloseBtn">FECHAR</button>
@@ -2642,6 +2648,7 @@
   let ctx, master, lp, comp, noiseBuf, L = {};
   let beatT = 0, kickT = 0, kickFlip = 0, breathT = 0;
   let lastLock = 0;
+  let musicVol = 1; try { const v = parseFloat(localStorage.getItem('ha_musicvol')); if (v >= 0 && v <= 1) musicVol = v; } catch (_) { }
   let zoneName = 'corr', zoneTimer = 0, tickT = 0, tickFlip = 0;
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -2765,7 +2772,7 @@
     const t = ctx.currentTime;
     // silencia o drone do jogo enquanto está na tela de menu
     if (master) master.gain.setTargetAtTime(0.0, t, 0.25);
-    menuBus.gain.setTargetAtTime(menuMuted ? 0 : 0.65, t, 0.65);
+    menuBus.gain.setTargetAtTime(menuMuted ? 0 : 0.65 * musicVol, t, 0.65);
     if (!menuTimer) {
       playMenuNote();
       menuTimer = setInterval(playMenuNote, 860);
@@ -2783,9 +2790,18 @@
 
   A.setMenuMusicMuted = function (m) {
     menuMuted = !!m;
-    if (menuBus && ctx && menuActive) menuBus.gain.setTargetAtTime(menuMuted ? 0 : 0.65, ctx.currentTime, 0.2);
+    if (menuBus && ctx && menuActive) menuBus.gain.setTargetAtTime(menuMuted ? 0 : 0.65 * musicVol, ctx.currentTime, 0.2);
   };
   A.isMenuMusicMuted = () => menuMuted;
+  A.getMusicVol = () => musicVol;
+  A.setMusicVol = function (v) { // volume da música (menu + trilha do jogo)
+    musicVol = clamp(v, 0, 1);
+    try { localStorage.setItem('ha_musicvol', String(musicVol)); } catch (_) { }
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (menuBus && menuActive) menuBus.gain.setTargetAtTime(menuMuted ? 0 : 0.65 * musicVol, t, 0.1);
+    if (dread && dreadTimer) dread.gain.setTargetAtTime(0.5 * musicVol, t, 0.1);
+  };
 
   function noiseSrc(loop) {
     const s = ctx.createBufferSource();
@@ -3438,7 +3454,7 @@
       dread.connect(d1); d1.connect(fb); fb.connect(d1); d1.connect(wet); wet.connect(master);
       dread.connect(master);
     }
-    dread.gain.setTargetAtTime(0.5, ctx.currentTime, 2);
+    dread.gain.setTargetAtTime(0.5 * musicVol, ctx.currentTime, 2);
     if (!dreadChordT) { dreadChord(); dreadChordT = setInterval(dreadChord, 13000); }
     if (!dreadTimer) dreadNext();
   };
@@ -4895,7 +4911,7 @@
       endShown = true;
       $('end').className = 'ov dead on';
       $('endTitle').textContent = 'VOCÊ MORREU';
-      $('endSub').textContent = 'Ele te encontrou.';
+      $('endSub').textContent = 'O silêncio acabou. Ele te encontrou.';
     }
   }
 
@@ -5064,7 +5080,7 @@
   }
 
   // ============================================================ cutscene de abertura
-  const CS_DUR = 36.9;
+  const CS_DUR = 41.4;
   const CS_SHOTS = [
     // 0: Portão sul amaldiçoado e Terra de Ninguém
     { t0: 0.0, t1: 5.6, zone: 'lav', fov0: 60, fov1: 56, fIn: 0.9, fOut: 0.45,
@@ -5091,19 +5107,22 @@
       p0: [29.5, 1.5, 47.0], p1: [29.5, 1.5, 47.0], l0: [36.0, 1.5, 47.0], l1: [36.0, 1.5, 47.0],
       killer: [36.0, 47.0, Math.PI / 2], danger: 0.5, hurt: 0.1, flash: 0 },
     // 6: Casamata oeste — despertar na posição inicial do jogador
-    { t0: 32.4, t1: 36.9, zone: 'por', fov0: 66, fov1: 72, fIn: 0.65, fOut: 0.0,
+    { t0: 32.4, t1: 41.4, zone: 'por', fov0: 66, fov1: 72, fIn: 0.65, fOut: 0.0,
       p0: [7.0, 1.18, 4.7], p1: [7.0, 1.62, 5.0], l0: [7.0, 1.22, 9.5], l1: [7.0, 1.62, 10.0],
       killer: [49, 27, 0], danger: 0.14, hurt: 0.02, flash: 1 }
   ];
   const CS_LINES = [
-    { t0: 2.7, t1: 5.5, kicker: '02:14 · DISTORÇÃO', text: 'A H.A. nos mandou investigar um lugar que desapareceu no meio da neblina na madrugada.' },
-    { t0: 5.8, t1: 8.3, kicker: 'O HABITAT', text: 'Quando essas criaturas surgem, distorcem o mundo ao redor para torná-lo ideal para a caça.' },
-    { t0: 8.4, t1: 10.8, kicker: 'A TRINCHEIRA', text: 'Tudo virou lama, arame farpado e abrigos sem fim — e o portão sul se selou com correntes.' },
-    { t0: 11.1, t1: 15.5, kicker: 'A ENTIDADE', text: 'Da distorção nasceu uma criatura feita para rastrear — ninguém sobreviveu para dizer o que ela era.' },
-    { t0: 15.8, t1: 19.4, kicker: 'OS 3 SELOS', text: 'Três selos sustentam essa fenda aberta. Eles foram escondidos nos bunkers e trincheiras.' },
-    { t0: 19.8, t1: 22.7, kicker: 'SILÊNCIO', text: 'No escuro, só os olhos e as cores dele vazam pela neblina — quase não vê quem se esconde…' },
-    { t0: 22.8, t1: 24.8, kicker: 'CUIDADO', text: '…mas ouve cada tábua rangendo. Cada porta de ferro batendo.' },
-    { t0: 33.5, t1: 36.5, kicker: 'AGORA', text: 'Encontre os 3 selos, quebre a distorção e fuja antes que a trincheira te engula.' }
+    { t0: 2.7, t1: 5.5, kicker: '02:14 · DISTORÇÃO', text: 'Às 02:14, um setor da Frente Norte sumiu na neblina. A H.A. nos enviou para registrar o que restou.' },
+    { t0: 5.8, t1: 8.3, kicker: 'O HABITAT', text: 'Criaturas assim não invadem o mundo: dobram o terreno ao redor até virar um território de caça.' },
+    { t0: 8.4, t1: 10.8, kicker: 'A TRINCHEIRA', text: 'Tudo virou lama, arame farpado e abrigos sem fim. O portão sul se fechou em correntes.' },
+    { t0: 11.1, t1: 15.5, kicker: 'A ENTIDADE', text: 'No centro da fenda nasceu algo feito para rastrear. Ninguém voltou para dizer o que ele é.' },
+    { t0: 15.8, t1: 19.4, kicker: 'OS 3 SELOS', text: 'Três amuletos da H.A. foram corrompidos e agora sustentam a fenda. Estão nos bunkers e trincheiras.' },
+    { t0: 19.8, t1: 22.7, kicker: 'SILÊNCIO', text: 'Quase cego no escuro, só os olhos dele brilham na neblina. Quem se esconde, ele não vê…' },
+    { t0: 22.8, t1: 24.8, kicker: 'CUIDADO', text: '…mas ouve cada tábua que range, cada porta de ferro que bate.' },
+    { t0: 25.5, t1: 29.4, kicker: 'O PREÇO', text: 'Ele chora. Foi gente um dia — a distorção o prendeu a esta forma, e a dor virou fome.' },
+    { t0: 29.8, t1: 32.3, kicker: 'FÚRIA', text: 'E a dor cobra de quem ainda respira.' },
+    { t0: 33.2, t1: 38.0, kicker: 'RESPIRAÇÃO MUDA · Q', text: 'Todo agente da H.A. aprende a prender o fôlego: por 5 s, passos e portas quase não fazem som.' },
+    { t0: 38.2, t1: 41.2, kicker: 'AGORA', text: 'Reúna os 3 selos, quebre a distorção e fuja antes que a trincheira te devore.' }
   ];
   const cs = { active: false, leaving: false, t: 0, lineIdx: -1, shotIdx: -1, sfx: {}, stepT: 0, zone: '' };
   const csK = { x: 40.0, z: 47.0, yaw: -Math.PI / 2, v: 0, animPhase: 0, state: 'patrol', sub: 'walk', lookPhase: 0 };
@@ -5757,6 +5776,8 @@
   document.querySelectorAll('#cfgModal [data-static]').forEach(b => {
     b.addEventListener('click', () => applyStatic(parseInt(b.dataset.static, 10)));
   });
+  $('musicRange').value = String(Math.round(SFX.getMusicVol() * 100)); $('musicVal').textContent = $('musicRange').value + '%';
+  $('musicRange').addEventListener('input', e => { const v = parseInt(e.target.value, 10) || 0; $('musicVal').textContent = v + '%'; SFX.setMusicVol(v / 100); });
   $('rainRange').addEventListener('input', e => applyRain(parseInt(e.target.value, 10) || 0));
   document.querySelectorAll('#cfgModal [data-rain]').forEach(b => {
     b.addEventListener('click', () => applyRain(parseInt(b.dataset.rain, 10)));

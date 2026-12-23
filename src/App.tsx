@@ -28,7 +28,7 @@ const CASES: DossierCase[] = [
     yearLabel: 'Frente Norte · 02:14',
     genreLabel: 'Terror em 1ª pessoa',
     summary:
-      'Quando essas criaturas surgem, distorcem o mundo ao redor para moldá-lo em seu habitat de caça — transformando o setor em lama, arame farpado e abrigos sem fim. Três selos sustentam a fenda aberta.',
+      'Quando essas criaturas surgem, distorcem o mundo ao redor para moldá-lo em seu habitat de caça — transformando o setor em lama, arame farpado e abrigos sem fim. Três amuletos corrompidos sustentam a fenda aberta — e algo nasceu para caçar quem entrar.',
     statusLabel: 'Dossiê disponível para consulta',
     openable: true,
     stampText: 'Liberado',
