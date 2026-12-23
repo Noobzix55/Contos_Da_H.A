@@ -420,6 +420,26 @@
 
   /* ================= PAUSA / FIM ================= */
   #pause,#end { background:rgba(0,0,0,.78); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+  #tapeEnd { display:none; position:absolute; inset:0; font-family:'Courier New',monospace; color:#e8e8e8; overflow:hidden; }
+  #end.win { background:#000; }
+  #end.win #endCard, #end.win #deadLens { display:none !important; }
+  #end.win #tapeEnd { display:block; }
+  #teNoise { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; opacity:.28; }
+  #tapeEnd::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px), radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75)); }
+  .teTop { position:absolute; top:22px; left:28px; right:28px; display:flex; justify-content:space-between; font-size:clamp(13px,2.4vw,22px); letter-spacing:.12em; text-shadow:2px 0 #f0f,-2px 0 #0ff; z-index:2; }
+  .teMid { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:14px; z-index:2; padding:0 16px; }
+  #teBig { font-size:clamp(34px,9vw,92px); font-weight:bold; letter-spacing:.1em; text-shadow:3px 0 #f0f,-3px 0 #0ff,0 0 24px rgba(255,255,255,.5); animation:teGl 2.4s infinite; }
+  @keyframes teGl { 0%,90%,100%{transform:none;opacity:1} 92%{transform:translateX(-8px) skewX(8deg);opacity:.7} 95%{transform:translateX(6px);opacity:.9} }
+  #teSub { text-shadow:0 0 6px #000,0 0 12px #000; font-size:clamp(12px,2.2vw,18px); opacity:.85; max-width:620px; line-height:1.5; }
+  #teStats { display:flex; gap:26px; font-size:clamp(12px,2vw,17px); opacity:.9; flex-wrap:wrap; justify-content:center; }
+  #teRew { width:min(420px,80vw); font-size:13px; letter-spacing:.2em; }
+  #teBar { height:8px; border:1px solid #ddd; margin-top:6px; } #teBar i { display:block; height:100%; width:0; background:#ddd; }
+  .teBtns { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
+  .teBtns button { font-family:inherit; background:rgba(0,0,0,.6); color:#eee; border:1px solid #eee; padding:10px 22px; letter-spacing:.14em; cursor:pointer; }
+  .teBtns button:hover { background:#eee; color:#000; }
+  #camMount { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:5; --k:0; background:radial-gradient(ellipse at 50% 120%,rgba(0,0,0,.95) 0%,rgba(0,0,0,.6) 30%,transparent 62%); }
+  #camMount::before,#camMount::after { content:''; position:absolute; bottom:calc(-30% + var(--k)*30%); width:26%; height:48%; background:radial-gradient(ellipse at 50% 30%,#2a1a14,#0c0605 70%); border-radius:45% 45% 20% 20%; filter:blur(3px); }
+  #camMount::before { left:22%; transform:rotate(14deg); } #camMount::after { right:22%; transform:rotate(-14deg); }
   #end.dead {
     background:
       repeating-linear-gradient(0deg, rgba(255,255,255,.028) 0 1px, transparent 1px 3px),
@@ -934,7 +954,13 @@
   </div>
 </div>
 
+<div id="camMount"></div>
 <div id="end" class="ov">
+  <div id="tapeEnd"><canvas id="teNoise" width="160" height="90"></canvas>
+    <div class="teTop"><span>▶ PLAY</span><span id="teClock">00:00:00</span><span>HA-017 · SP</span></div>
+    <div class="teMid"><div id="teBig">FIM DA FITA</div><div id="teSub"></div><div id="teStats"></div>
+      <div id="teRew"><span id="teRewT">◄◄ REBOBINANDO</span><div id="teBar"><i></i></div></div>
+      <div class="teBtns"><button id="teMenu">VOLTAR AO MENU</button><button id="teAgain">REASSISTIR</button></div></div></div>
   <div id="deadCamErr"><b>● ERRO DE ÓPTICA</b> · LENTE ROMPIDA · SEM SINAL</div>
   <div id="deadBatErr">HA-017 · REC INTERROMPIDO</div>
   <svg id="deadLens" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -1423,6 +1449,7 @@
         }
       };
       S.items = M.items.map(i => Object.assign({}, i, { taken: false }));
+      placeItemsRandom(S.items);
     };
 
     // Voz perturbada contextual (sem jamais revelar o nome real da criatura)
@@ -1499,6 +1526,32 @@
       if (idx >= 0) MD.memHides[idx] = clamp((MD.memHides[idx] || 0) + amt, 0, 1);
     }
 
+    // Sorteia onde cada ferramenta fica no chão: longe do spawn e do monstro, em área alcançável,
+    // fora de portas/props/paredes e com distância mínima entre elas. Sem vaga válida, mantém a posição original.
+    function placeItemsRandom(items) {
+      try {
+        const ps = M.playerStart, ks = M.killerStart, cand = [];
+        for (let cz = 1; cz < M.H - 1; cz++) for (let cx = 1; cx < M.W - 1; cx++) {
+          if (M.solidCell(cx, cz) || M.isProp(M.cell(cx, cz)) || M.doorAt(cx, cz)) continue;
+          const x = M.center(cx), z = M.center(cz);
+          if (M.blockedAt(x, z, 0.7)) continue;
+          if (dist(x, z, ps.x, ps.z) < 24 || dist(x, z, ks.x, ks.z) < 10) continue;
+          if (M.exit && dist(x, z, M.exit.x, M.exit.z) < 6) continue;
+          cand.push({ x, z });
+        }
+        for (let k = cand.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); const t = cand[k]; cand[k] = cand[r]; cand[r] = t; }
+        const chosen = [];
+        for (const c of cand) {
+          if (chosen.length >= items.length) break;
+          if (chosen.some(o => dist(o.x, o.z, c.x, c.z) < 16)) continue;
+          if (!M.findPath(ps.x, ps.z, c.x, c.z)) continue;
+          chosen.push(c);
+        }
+        if (chosen.length < items.length) return;
+        items.forEach((it, n) => { it.x = chosen[n].x; it.z = chosen[n].z; });
+      } catch (e) { /* mantém as posições originais */ }
+    }
+
     // ------------------------------------------------------------------ ruído unificado
     S.noise = function (x, z, radius) {
       const K = S.killer, MD = K.mind;
@@ -1572,6 +1625,35 @@
       setPath(f.x, f.z);
       if (MD && dist(K.x, K.z, f.x, f.z) < 22 && rng() < 0.45) speak('curious', false);
       emit('investigate', { x: f.x, z: f.z });
+    }
+
+    // ------------------------------------------------------------------ espiar pela parede, rir e fugir
+    const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+    function startPeek() {
+      const K = S.killer, P = S.player;
+      for (let n = 0; n < 24; n++) {
+        const a = rng() * 6.283, r = 6.5 + rng() * 5;
+        const f = M.nearestFree(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r);
+        const d = dist(f.x, f.z, P.x, P.z);
+        if (d < 6 || d > 12.5 || !M.hasLOS(f.x, f.z, P.x, P.z)) continue;
+        let wx = 0, wz = 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!M.canWalk(f.x, f.z, f.x + dx * 1.1, f.z + dz * 1.1, 0.4)) { wx = dx; wz = dz; break; }
+        if (!wx && !wz) continue; // precisa estar colado numa parede
+        if (!M.findPath(K.x, K.z, f.x, f.z)) continue;
+        K.peekX = f.x; K.peekZ = f.z; K.peekWallX = wx; K.peekWallZ = wz;
+        K.state = 'peek'; K.sub = 'go'; K.peekT = 0; K.tx = f.x; K.tz = f.z;
+        setPath(f.x, f.z);
+        return true;
+      }
+      return false;
+    }
+    function startFlee() {
+      const K = S.killer, P = S.player, pts = [];
+      for (let n = 0; n < 24; n++) pts.push(M.nearestFree(M.CELL * (1 + rng() * (M.W - 2)), M.CELL * (1 + rng() * (M.H - 2))));
+      pts.sort((a, b) => dist(b.x, b.z, P.x, P.z) - dist(a.x, a.z, P.x, P.z));
+      K.state = 'patrol'; K.sub = 'move'; K.aware = 0; K.fleeT = 16; K.pounceCool = 12;
+      for (const f of pts.slice(0, 8)) if (M.findPath(K.x, K.z, f.x, f.z)) { setPath(f.x, f.z); return; }
+      K.sub = 'wait'; K.wait = 0.5;
     }
 
     // ------------------------------------------------------------------ caminho
@@ -2035,6 +2117,8 @@
       K.hearCool = Math.max(0, K.hearCool - dt);
       K.sniffCool = Math.max(0, (K.sniffCool || 0) - dt);
       K.pounceCool = Math.max(0, (K.pounceCool || 0) - dt);
+      K.peekCool = Math.max(0, (K.peekCool == null ? 55 : K.peekCool) - dt);
+      if (K.fleeT > 0) K.fleeT -= dt;
       K.stalkCool = Math.max(0, (K.stalkCool || 0) - dt);
       K.coolT = Math.max(0, (K.coolT || 0) - dt);
 
@@ -2100,6 +2184,7 @@
         K.aware = Math.max(0, K.aware - dt * (P.crouching ? 0.85 : 0.6));
       }
       K.aware = Math.min(K.aware, 1.2);
+      if (K.fleeT > 0 && K.state === 'patrol' && dPl > 6) { K.aware = Math.min(K.aware, 0.4); K.pounceCool = Math.max(K.pounceCool || 0, 3); }
       if (K.state !== 'chase' && K.state !== 'stalk' && K.state !== 'pounce' && K.aware >= 1) { K.sniffT = 0; startChase(); }
 
       // alcance letal
@@ -2155,7 +2240,31 @@
       }
 
       switch (K.state) {
+        case 'peek': {
+          K.aware = Math.min(K.aware, 0.5); // só observa, não caça
+          if (K.sub === 'go') {
+            K.peekT += dt;
+            const arrived = followPath(dt, PATROL_SPEED * 1.15, 4.8);
+            if (arrived || dist(K.x, K.z, K.peekX, K.peekZ) < 0.7 || K.peekT > 14) {
+              K.sub = 'look'; K.peekT = 0;
+              const tx = -K.peekWallZ, tz = K.peekWallX, sg = ((P.x - K.x) * tx + (P.z - K.z) * tz) >= 0 ? 1 : -1;
+              K.peekYaw = Math.atan2(tx * sg, tz * sg); K.peekSide = sg;
+            }
+            break;
+          }
+          settle(dt);
+          K.yaw += wrapA(K.peekYaw - K.yaw) * Math.min(1, dt * 6);
+          K.peekHeadYaw = clamp(wrapA(Math.atan2(P.x - K.x, P.z - K.z) - K.yaw), -1.5, 1.5);
+          K.peekT += dt;
+          if (K.sub === 'look' && K.peekT > 2.6) { K.sub = 'laugh'; K.peekT = 0; emit('laugh', { x: K.x, z: K.z }); }
+          else if (K.sub === 'laugh' && K.peekT > 2.0) startFlee();
+          break;
+        }
         case 'patrol': {
+          if (K.peekCool <= 0 && S.time > 40 && K.aware < 0.25 && !P.hidden && dPl > 8 && dPl < 32) {
+            if (startPeek()) { K.peekCool = 70 + rng() * 50; break; }
+            K.peekCool = 12;
+          }
           if (K.aware > 0.3) { // desconfiado: para e encara frio
             settle(dt); faceToward(dt, K.lastX, K.lastZ, 4.5);
             break;
@@ -2165,7 +2274,7 @@
             K.wait -= dt;
             if (K.wait <= 0) { if (pickWaypoint()) K.sub = 'move'; else K.wait = 0.4; }
           } else {
-            const sp = K.coolT > 0 ? PATROL_SPEED * 0.82 : PATROL_SPEED;
+            const sp = K.fleeT > 0 ? PATROL_SPEED * 2.6 : (K.coolT > 0 ? PATROL_SPEED * 0.82 : PATROL_SPEED);
             const arrived = followPath(dt, sp, 4.8);
             if (arrived) {
               K.sub = 'wait'; K.wait = (K.coolT > 0 ? 1.5 : 0.8) + rng() * 1.4;
@@ -4250,6 +4359,27 @@
   };
 
   // choro soluçante da criatura
+  A.laugh = function (x, z) { // risada alta, grave e debochada: "há há há há..." e um riso longo no final
+    if (!A.ready) return;
+    const t0 = ctx.currentTime, p = at(x, z, 1.7), out = ctx.createGain(), ws = ctx.createWaveShaper();
+    const n = 256, cv = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const v = i * 2 / n - 1; cv[i] = Math.tanh(v * 2.6); }
+    ws.curve = cv; out.gain.value = 1.3; ws.connect(out); out.connect(p);
+    const voice = (t, dur, f0, f1, vol, vib) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur);
+      if (vib) { const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 6.5; vg.gain.value = 9; v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur + 0.05); }
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      [[800, 6], [1250, 8], [2600, 10]].forEach(([fr, q], k) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = k === 2 ? 0.25 : 1; o.connect(g); g.connect(b); b.connect(bg); bg.connect(ws); });
+      o.start(t); o.stop(t + dur + 0.05);
+      burst(ws, t, dur * 0.8, 'bandpass', 2400, 1, 0.2, 0.01);
+    };
+    for (let i = 0; i < 9; i++) { const f = 195 - i * 7 + rand(-6, 6); voice(t0 + i * 0.19, 0.16, f * 1.25, f, 0.9, false); }
+    voice(t0 + 1.95, 1.0, 150, 230, 0.9, true);
+    cleanup(p, 3.6);
+  };
+  A.strap = function () { const t = ctx.currentTime; burst(master, t, 0.22, 'bandpass', 900, 2, 0.35, 0.01); burst(master, t + 0.28, 0.16, 'bandpass', 1400, 2, 0.3, 0.01); };
+  A.clip = function () { const t = ctx.currentTime; tone(master, t, 0.06, 'square', 1900, 900, 0.18, 0.001); tone(master, t + 0.09, 0.05, 'square', 1300, 700, 0.14, 0.001); };
   A.gasp = function () { // arfada curta
     if (!A.ready) return;
     const t = ctx.currentTime;
@@ -5410,6 +5540,34 @@
       shLZ = lerp(shLZ, 0.42, snb); shRZ = lerp(shRZ, -0.42, snb);
       elLX = lerp(elLX, -1.28, snb); elRX = lerp(elRX, -1.20, snb);
     }
+    // corrida de cachorro: de quatro, tronco quase horizontal e cabeça reta, fixa em você
+    killer.dogBlend = kLerp(killer.dogBlend || 0, chase ? 1 : 0, chase ? 7 : 4);
+    const dg = killer.dogBlend;
+    if (dg > 0.01) {
+      R.hips.position.y -= 0.36 * dg;
+      R.torso.rotation.x = lerp(R.torso.rotation.x, 1.2 + Math.sin(ph * 2) * 0.05, dg);
+      R.torso.rotation.y *= 1 - dg; R.torso.rotation.z *= 1 - dg;
+      R.head.rotation.x = lerp(R.head.rotation.x, -1.1, dg);
+      R.head.rotation.y = lerp(R.head.rotation.y, 0, dg);
+      R.head.rotation.z = lerp(R.head.rotation.z, 0, dg);
+      R.legL.knee.rotation.x += 0.45 * dg; R.legR.knee.rotation.x += 0.45 * dg;
+      shLX = lerp(shLX, -1.2 + Math.sin(ph) * 0.62, dg); shRX = lerp(shRX, -1.2 + Math.sin(ph + 0.9) * 0.62, dg);
+      shLZ = lerp(shLZ, -0.1, dg); shRZ = lerp(shRZ, 0.1, dg);
+      elLX = lerp(elLX, -0.25, dg); elRX = lerp(elRX, -0.25, dg);
+    }
+    // espiada na parede: corpo colado, tronco inclinado para o lado, cabeça virada para o jogador
+    killer.peekBlend = kLerp(killer.peekBlend || 0, K.state === 'peek' && K.sub !== 'go' ? 1 : 0, 7);
+    const pkb = killer.peekBlend;
+    if (pkb > 0.01) {
+      const lg = K.sub === 'laugh', sd = K.peekSide || 1;
+      R.torso.rotation.x = lerp(R.torso.rotation.x, 0.2 + (lg ? Math.sin(t * 24) * 0.12 : 0), pkb);
+      R.torso.rotation.z = lerp(R.torso.rotation.z, -sd * 0.5 + (lg ? Math.sin(t * 26) * 0.08 : 0), pkb);
+      R.head.rotation.y = lerp(R.head.rotation.y, K.peekHeadYaw || 0, pkb);
+      R.head.rotation.x = lerp(R.head.rotation.x, 0.05, pkb);
+      R.head.rotation.z = lerp(R.head.rotation.z, sd * 0.4, pkb);
+      if (lg && R.jaw) R.jaw.rotation.x = 0.55 + Math.sin(t * 28) * 0.2;
+      shLX = lerp(shLX, -0.5, pkb); shLZ = lerp(shLZ, -0.9 * sd, pkb); elLX = lerp(elLX, -0.3, pkb);
+    }
     if (K.state === 'kill') {
       killer.scareT += dt;
       const a = Math.min(1, killer.scareT / 0.15);
@@ -5442,38 +5600,56 @@
   }
   function buildItems() {
     const glow = [glowTexture(255, 196, 118), glowTexture(238, 168, 110), glowTexture(185, 224, 232)];
-    const ironM = new THREE.MeshBasicMaterial({ color: 0x454a4e });
-    const steelM = new THREE.MeshBasicMaterial({ color: 0x9aa2a8 });
-    const rustM = new THREE.MeshBasicMaterial({ color: 0x6b3a24 });
-    const woodM = new THREE.MeshBasicMaterial({ color: 0x5c3c22 });
-    const brassM = new THREE.MeshBasicMaterial({ color: 0xb6954c });
-    const redGripM = new THREE.MeshBasicMaterial({ color: 0x7a231c });
+    const mkTex = (base, rustN, stripe) => canvasTex(32, 32, (x, w, h) => {
+      x.fillStyle = base; x.fillRect(0, 0, w, h);
+      for (let k = 0; k < 90; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.24)' : 'rgba(255,255,255,.12)'; x.fillRect(Math.random() * w | 0, Math.random() * h | 0, 1 + (Math.random() * 3 | 0), 1); }
+      for (let k = 0; k < rustN; k++) { x.fillStyle = 'rgba(130,56,22,.55)'; x.fillRect(Math.random() * w | 0, Math.random() * h | 0, 2 + (Math.random() * 4 | 0), 2 + (Math.random() * 3 | 0)); }
+      if (stripe) { x.fillStyle = stripe; for (let k = 0; k < h; k += 6) x.fillRect(0, k, w, 2); }
+    });
+    const tm = t => new THREE.MeshBasicMaterial({ map: t });
+    const steelM = tm(mkTex('#8d959b', 8)), ironM = tm(mkTex('#3f444a', 22)), rustM = tm(mkTex('#6b3a24', 30));
+    const woodM = tm(mkTex('#6a4526', 3, 'rgba(30,14,4,.38)')), gripM = tm(mkTex('#80261e', 3, 'rgba(0,0,0,.4)')), brassM = tm(mkTex('#b6954c', 6));
     const mkB = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    const mkC = (rt, rb, h, m, seg) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 8), m);
+    const put = (m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); return m; };
     M.items.forEach((it, i) => {
       const grp = new THREE.Group();
       if (it.id === 'k1') {
-        // Alicate de Arame (bolt/wire cutter militar da 1ª Guerra)
-        const h1 = mkB(0.035, 0.34, 0.035, redGripM); h1.position.set(-0.065, -0.07, 0); h1.rotation.z = 0.20; grp.add(h1);
-        const h2 = mkB(0.035, 0.34, 0.035, redGripM); h2.position.set(0.065, -0.07, 0); h2.rotation.z = -0.20; grp.add(h2);
-        const piv = mkB(0.085, 0.06, 0.052, rustM); piv.position.set(0, 0.11, 0); grp.add(piv);
-        const j1 = mkB(0.034, 0.13, 0.028, steelM); j1.position.set(-0.024, 0.18, 0); j1.rotation.z = -0.18; grp.add(j1);
-        const j2 = mkB(0.034, 0.13, 0.028, steelM); j2.position.set(0.024, 0.18, 0); j2.rotation.z = 0.18; grp.add(j2);
-        const screw = mkB(0.028, 0.028, 0.068, brassM); screw.position.set(0, 0.11, 0); grp.add(screw);
+        // Alicate de Arame (cortador de cabo longo): cabos com empunhadura, pino sextavado e mandíbulas de aço
+        for (const sd of [-1, 1]) {
+          grp.add(put(mkC(0.013, 0.017, 0.34, ironM), sd * 0.062, -0.09, 0, 0, 0, -sd * 0.17));
+          grp.add(put(mkC(0.023, 0.023, 0.16, gripM), sd * 0.083, -0.19, 0, 0, 0, -sd * 0.17));
+          grp.add(put(mkC(0.026, 0.026, 0.012, ironM), sd * 0.086, -0.275, 0, 0, 0, -sd * 0.17)); // tampa do cabo
+          grp.add(put(mkB(0.05, 0.15, 0.028, steelM), sd * 0.03, 0.2, 0, 0, 0, sd * 0.34)); // mandíbula
+          grp.add(put(mkB(0.012, 0.13, 0.03, ironM), sd * 0.012, 0.215, 0, 0, 0, sd * 0.34)); // fio de corte
+        }
+        grp.add(put(mkB(0.14, 0.07, 0.05, rustM), 0, 0.105, 0));
+        grp.add(put(mkC(0.032, 0.032, 0.075, steelM, 10), 0, 0.105, 0, Math.PI / 2));
+        grp.add(put(mkC(0.02, 0.02, 0.09, brassM, 6), 0, 0.105, 0, Math.PI / 2));
+        grp.add(put(mkC(0.008, 0.008, 0.16, ironM, 5), 0, -0.02, 0, 0, 0, 0)); // mola central
       } else if (it.id === 'k2') {
-        // Pé de Cabra pesado enferrujado
-        const shaft = mkB(0.042, 0.44, 0.042, ironM); shaft.position.set(0, 0, 0); grp.add(shaft);
-        const rustTip = mkB(0.046, 0.14, 0.046, rustM); rustTip.position.set(0, -0.15, 0); grp.add(rustTip);
-        const hook1 = mkB(0.11, 0.042, 0.042, steelM); hook1.position.set(0.05, 0.22, 0); hook1.rotation.z = -0.35; grp.add(hook1);
-        const hook2 = mkB(0.04, 0.095, 0.042, steelM); hook2.position.set(0.105, 0.19, 0); hook2.rotation.z = 0.35; grp.add(hook2);
-        const chisel = mkB(0.068, 0.055, 0.026, steelM); chisel.position.set(-0.015, -0.23, 0); chisel.rotation.z = 0.45; grp.add(chisel);
+        // Pé de Cabra: haste octogonal, gancho curvo em segmentos e língua achatada, com ferrugem
+        grp.add(put(mkC(0.021, 0.021, 0.5, ironM), 0, 0, 0));
+        grp.add(put(mkC(0.024, 0.024, 0.14, rustM), 0, -0.1, 0));
+        grp.add(put(mkC(0.024, 0.024, 0.04, steelM), 0, 0.12, 0));
+        grp.add(put(mkC(0.021, 0.021, 0.1, ironM), 0.02, 0.28, 0, 0, 0, -0.36));
+        grp.add(put(mkC(0.021, 0.021, 0.1, ironM), 0.075, 0.325, 0, 0, 0, -0.95));
+        grp.add(put(mkB(0.1, 0.036, 0.05, steelM), 0.14, 0.31, 0, 0, 0, -1.55)); // garra
+        grp.add(put(mkB(0.026, 0.05, 0.052, ironM), 0.14, 0.255, 0, 0, 0, -1.55)); // fenda da garra
+        grp.add(put(mkB(0.07, 0.1, 0.018, steelM), 0.0, -0.285, 0, 0, 0, 0.32)); // língua achatada
+        grp.add(put(mkB(0.07, 0.03, 0.02, ironM), -0.01, -0.34, 0, 0, 0, 0.32));
       } else {
-        // Chave de Trincheira pesada (boca fixa + cabo de madeira reforçado)
-        const shaft = mkB(0.052, 0.36, 0.036, woodM); shaft.position.set(0, -0.05, 0); grp.add(shaft);
-        const collar = mkB(0.072, 0.06, 0.052, brassM); collar.position.set(0, 0.12, 0); grp.add(collar);
-        const headB = mkB(0.15, 0.085, 0.042, steelM); headB.position.set(0, 0.18, 0); grp.add(headB);
-        const jawL = mkB(0.045, 0.095, 0.044, ironM); jawL.position.set(-0.055, 0.245, 0); grp.add(jawL);
-        const jawR = mkB(0.045, 0.095, 0.044, ironM); jawR.position.set(0.055, 0.245, 0); grp.add(jawR);
-        const pommel = mkB(0.072, 0.048, 0.048, rustM); pommel.position.set(0, -0.24, 0); grp.add(pommel);
+        // Chave de Trincheira: cabo de madeira com cintas de ferro, boca aberta de aço e correia vermelha
+        grp.add(put(mkC(0.024, 0.027, 0.36, woodM, 8), 0, -0.04, 0));
+        for (const y of [-0.17, -0.05, 0.07]) grp.add(put(mkC(0.03, 0.03, 0.022, ironM, 8), 0, y, 0));
+        grp.add(put(mkC(0.03, 0.036, 0.03, brassM, 8), 0, -0.235, 0)); // pomo
+        grp.add(put(mkB(0.11, 0.075, 0.04, steelM), 0, 0.17, 0));
+        grp.add(put(mkB(0.036, 0.1, 0.042, steelM), -0.05, 0.235, 0)); // mandíbula esquerda
+        grp.add(put(mkB(0.036, 0.1, 0.042, steelM), 0.05, 0.235, 0)); // mandíbula direita
+        grp.add(put(mkB(0.014, 0.04, 0.044, ironM), -0.026, 0.265, 0)); // dentes internos
+        grp.add(put(mkB(0.014, 0.04, 0.044, ironM), 0.026, 0.265, 0));
+        grp.add(put(mkC(0.034, 0.034, 0.05, brassM, 6), 0, 0.17, 0, Math.PI / 2)); // porca sextavada
+        const lan = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 5, 10), gripM); lan.position.set(0, -0.265, 0); lan.rotation.y = Math.PI / 2; grp.add(lan);
       }
       grp.scale.setScalar(1.45);
       grp.position.set(it.x, 0.72, it.z);
@@ -5946,6 +6122,7 @@
       switch (e.type) {
         case 'step': SFX.step(e.running, e.crouching); break;
         case 'killer_step': SFX.killerStep(e.x, e.z, e.v); break;
+        case 'laugh': SFX.laugh(e.x, e.z); break;
         case 'door': SFX.door(e.open, e.x, e.z, e.by === 'killer'); break;
         case 'pickup': SFX.pickup(); say(`${e.item.name} (${e.keys}/3)` + (e.keys === 3 ? ' — vá quebrar a tranca do portão sul' : ''), 3.5); break;
         case 'locked': SFX.locked(); say(`Portão trancado. Faltam ${e.need} ferramenta(s).`, 2.5); break;
@@ -6159,7 +6336,26 @@
     SFX.startMenuMusic();
   }
 
+  let teTimer = 0;
+  function tapeEndStart() {
+    clearInterval(teTimer);
+    const secs = Math.round(sim.time || 0), pad = n => String(n).padStart(2, '0'), st = sim.stats || {};
+    $('teSub').textContent = 'Você saiu do campo. A gravação foi encerrada e o Índice do Ersatz foi liberado no Arquivo H.A.';
+    $('teStats').innerHTML = `<span>TEMPO ${pad(Math.floor(secs / 60))}:${pad(secs % 60)}</span><span>FERRAMENTAS ${sim.keys || 0}/3</span><span>CLARÕES ${st.flares || 0}</span>`;
+    const cv = $('teNoise'), c = cv.getContext('2d'), img = c.createImageData(160, 90);
+    const bar = $('teBar').firstChild; let t0 = performance.now(), back = false;
+    teTimer = setInterval(() => {
+      if (!$('end').classList.contains('win')) { clearInterval(teTimer); return; }
+      for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255 | 0; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+      c.putImageData(img, 0, 0);
+      const el = (performance.now() - t0) / 1000, p = Math.min(1, el / 6);
+      bar.style.width = (p * 100) + '%';
+      $('teClock').textContent = `00:${pad(Math.floor((1 - p) * 59))}:${pad(Math.floor(Math.random() * 60))}`;
+      if (p >= 1) { $('teRewT').textContent = '■ STOP'; if (!back && el > 11) { back = true; clearInterval(teTimer); showMenu(); } }
+    }, 70);
+  }
   function startGame(fromCutscene) {
+    $('camMount').style.opacity = 0;
     SFX.stopMenuMusic();
     SFX.stopSpeech();
     SFX.init(); SFX.resume(); SFX.reset();
@@ -6537,6 +6733,18 @@
       csLook.set(26.6, 1.62 + (Math.random() - 0.5) * 0.06, 47.0);
     }
     camera.lookAt(csLook);
+    { // última cena: o sobrevivente prende a câmera no peito/cabeça
+      const cm = $('camMount');
+      if (si === 6) {
+        const u = clamp((t - sh.t0) / 3.6, 0, 1), k = 1 - u * u * (3 - 2 * u);
+        camera.rotateZ(Math.sin(t * 7.3) * 0.16 * k + 0.55 * k * k);
+        camera.rotateX(-0.55 * k + Math.sin(t * 5.1) * 0.07 * k);
+        camera.position.x += Math.sin(t * 9) * 0.05 * k; camera.position.y -= 0.35 * k;
+        cm.style.setProperty('--k', k.toFixed(3)); cm.style.opacity = Math.min(1, k * 1.6);
+        onceCS('strap', t >= sh.t0 + 1.2, () => SFX.strap && SFX.strap());
+        onceCS('clip', t >= sh.t0 + 3.1, () => SFX.clip && SFX.clip());
+      } else cm.style.opacity = 0;
+    }
     if (si === 5 && t >= 42.1) camera.rotation.z += Math.sin(t * 36) * 0.04;
     else if (si !== 6) camera.rotation.z += Math.sin(t * 0.55) * 0.008;
     camera.fov = lerp(sh.fov0, sh.fov1, e);
@@ -6614,9 +6822,9 @@
     // chaves flutuando e brilho da porta de saída
     for (const o of itemObjs) {
       o.grp.visible = true; o.sp.visible = true;
-      o.grp.rotation.y = tAbs * 1.6;
-      o.grp.position.y = 0.72 + Math.sin(tAbs * 2 + o.it.cx) * 0.07;
-      o.sp.position.y = o.grp.position.y;
+      o.grp.position.set(o.it.x, 0.72 + Math.sin(tAbs * 2 + o.it.cx) * 0.07, o.it.z); // na cutscene ficam nos lugares originais
+      o.grp.rotation.set(0, tAbs * 1.6, 0.32);
+      o.sp.position.copy(o.grp.position);
       o.sp.material.opacity = 0.55 + 0.35 * Math.sin(tAbs * 3 + o.it.cz);
     }
     if (exitObj) updateExitCurse(0, false, tAbs);
@@ -6907,6 +7115,7 @@
         endShown = true;
         $('end').className = 'ov win on';
         $('endStamp').textContent = 'ARQUIVO DESBLOQUEADO · HA-017';
+        tapeEndStart();
         $('endTitle').textContent = 'VOCÊ ESCAPOU';
         const s = Math.round(sim.time);
         $('endSub').textContent = `A tranca do portão cedeu em ${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s. Índice do Ersatz desbloqueado no Arquivo H.A.!`;
@@ -6964,10 +7173,12 @@
       const taken = sim.items.find(i => i.id === o.it.id).taken;
       o.grp.visible = !taken; o.sp.visible = !taken;
       if (!taken) {
-        o.grp.rotation.y = tAbs * 1.6;
-        o.grp.position.y = 0.72 + Math.sin(tAbs * 2 + o.it.cx) * 0.07;
-        o.sp.position.y = o.grp.position.y;
-        o.sp.material.opacity = 0.55 + 0.35 * Math.sin(tAbs * 3 + o.it.cz);
+        const si_ = sim.items.find(i => i.id === o.it.id);
+        if (o.yaw == null) o.yaw = Math.random() * 6.283;
+        o.grp.rotation.set(-Math.PI / 2, 0, o.yaw); // deitada no chão
+        o.grp.position.set(si_.x, 0.07, si_.z);
+        o.sp.position.set(si_.x, 0.3, si_.z);
+        o.sp.material.opacity = 0.45 + 0.3 * Math.sin(tAbs * 3 + o.it.cz);
       }
     }
     poseKiller(K, tAbs, dt);
@@ -7024,6 +7235,8 @@
   $('skipCutBtn').addEventListener('click', skipCutscene);
   $('retryBtn').addEventListener('click', () => startGame(false));
   $('menuBtn').addEventListener('click', showMenu);
+  $('teMenu').addEventListener('click', () => { clearInterval(teTimer); showMenu(); });
+  $('teAgain').addEventListener('click', () => { clearInterval(teTimer); $('retryBtn').click(); });
   $('pauseMenuBtn').addEventListener('click', showMenu);
   $('resumeBtn').addEventListener('click', resume);
   $('pauseBtn').addEventListener('click', e => { e.stopPropagation(); pause(); });
